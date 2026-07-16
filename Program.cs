@@ -1,5 +1,14 @@
 using System;
+using AutoMapper;
 using BackendChallenge.Api.Data;
+using BackendChallenge.Api.Middlewares;
+using BackendChallenge.Api.Repositories;
+using BackendChallenge.Api.Repositories.Interfaces;
+using BackendChallenge.Api.Services;
+using BackendChallenge.Api.Services.Interfaces;
+using BackendChallenge.Api.Profiles;
+using FluentValidation;
+using FluentValidation.AspNetCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 
@@ -38,6 +47,12 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 builder.Services.AddDbContext<AppDbContext>(options =>
      options.UseNpgsql(connectionString));
+builder.Services.AddAutoMapper(typeof(CustomerProfile).Assembly);
+builder.Services.AddFluentValidationAutoValidation();
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
+
+builder.Services.AddScoped<ICustomerService, CustomerService>();
 var app = builder.Build();
 
 // Enable Swagger in development environment.
@@ -56,6 +71,7 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseHttpsRedirection();
 
 app.MapControllers();

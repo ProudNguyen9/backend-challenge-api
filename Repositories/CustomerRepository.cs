@@ -1,0 +1,85 @@
+using BackendChallenge.Api.Data;
+using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Repositories.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace BackendChallenge.Api.Repositories;
+
+public class CustomerRepository : ICustomerRepository
+{
+    private readonly AppDbContext _dbContext;
+
+    public CustomerRepository(AppDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public Task<bool> ExistsByCodeAsync(
+        string code,
+        CancellationToken cancellationToken = default)
+    {
+        return _dbContext.Customers.AnyAsync(
+            x => x.Code == code,
+            cancellationToken);
+    }
+
+    public Task<bool> ExistsByPhoneAsync(
+        string phone,
+        CancellationToken cancellationToken = default)
+    {
+        return _dbContext.Customers.AnyAsync(
+            x => x.Phone == phone,
+            cancellationToken);
+    }
+
+    public Task<bool> ExistsByEmailAsync(
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        return _dbContext.Customers.AnyAsync(
+            x => x.Email == email,
+            cancellationToken);
+    }
+
+    public async Task<Customer> AddAsync(
+        Customer customer,
+        CancellationToken cancellationToken = default)
+    {
+        await _dbContext.Customers.AddAsync(
+            customer,
+            cancellationToken);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return customer;
+    }
+    public async Task<Customer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Customers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.Id == id,
+                cancellationToken);
+    }
+    public async Task<List<Customer>?> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Customers.ToListAsync(cancellationToken);
+    }
+    public async Task UpdateAsync(Customer customer, CancellationToken cancellationToken = default)
+    {
+        _dbContext.Customers.Update(customer);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteAsync(Customer customer, CancellationToken cancellationToken = default)
+    {
+        _dbContext.Customers.Remove(customer);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<bool> HasSalesOrdersAsync(Guid customerId, CancellationToken cancellationToken = default)
+    {
+        return _dbContext.SalesOrders.AnyAsync(x => x.CustomerId == customerId, cancellationToken);
+    }
+
+}

@@ -11,6 +11,8 @@ using FluentValidation;
 using FluentValidation.AspNetCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
+using BackendChallenge.Api.Models.Dtos.Inventory;
+using BackendChallenge.Api.Validators.Inventory;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -61,6 +63,10 @@ builder.Services.AddScoped<ISupplierService, SupplierService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IUnitService, UnitService>();
 builder.Services.AddScoped<IProductService, ProductService>();
+builder.Services.AddScoped<IInventoryService, InventoryService>();
+builder.Services.AddScoped<IInventoryRepository, InventoryRepository>();
+builder.Services.AddScoped<IValidator<InventoryImportRequest>, InventoryImportRequestValidator>();
+builder.Services.AddScoped<IValidator<InventoryExportRequest>, InventoryExportRequestValidator>();
 var app = builder.Build();
 
 // Enable Swagger in development environment.

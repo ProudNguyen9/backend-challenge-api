@@ -1,214 +1,122 @@
-using BackendChallenge.Api.Data;
 using BackendChallenge.Api.Models.Dtos.Suppliers;
-using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Models.Responses;
-using BackendChallenge.Api.Validators.Suppliers;
+using BackendChallenge.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace BackendChallenge.Api.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/suppliers")]
 public class SuppliersController : ControllerBase
 {
-    private readonly AppDbContext _context;
-    private readonly CreateSupplierRequestValidator _createValidator;
-    private readonly UpdateSupplierRequestValidator _updateValidator;
+    private readonly ISupplierService _supplierService;
 
-    public SuppliersController(AppDbContext context)
+    public SuppliersController(ISupplierService supplierService)
     {
-        _context = context;
-        _createValidator = new CreateSupplierRequestValidator();
-        _updateValidator = new UpdateSupplierRequestValidator();
+        _supplierService = supplierService;
     }
 
     [HttpPost]
     [ProducesResponseType(typeof(ApiResponse<SupplierResponse>), StatusCodes.Status201Created)]
-    [ProducesResponseType(typeof(ApiResponse<SupplierResponse>), StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<ApiResponse<SupplierResponse>>> Create(
-        CreateSupplierRequest request)
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateAsync(
+        [FromBody] CreateSupplierRequest request,
+        CancellationToken cancellationToken)
     {
-        var validationResult = await _createValidator.ValidateAsync(request);
-        if (!validationResult.IsValid)
-        {
-            return BadRequest(ApiResponse<SupplierResponse>.ErrorResponse(
-                "Validation failed.",
-                validationResult.Errors.Select(x => x.ErrorMessage)));
-        }
+        var supplier = await _supplierService.CreateAsync(
+            request,
+            cancellationToken);
 
-        var codeExists = await _context.Suppliers
-            .AnyAsync(x => x.Code == request.Code);
-        if (codeExists)
-        {
-            return BadRequest(ApiResponse<SupplierResponse>.ErrorResponse(
-                "Supplier code already exists."));
-        }
+        var response = ApiResponse<SupplierResponse>.SuccessResponse(
+            supplier,
+            "Supplier created successfully.");
 
-        if (!string.IsNullOrWhiteSpace(request.Phone))
-        {
-            var phoneExists = await _context.Suppliers
-                .AnyAsync(x => x.Phone == request.Phone);
-            if (phoneExists)
-            {
-                return BadRequest(ApiResponse<SupplierResponse>.ErrorResponse(
-                    "Supplier phone already exists."));
-            }
-        }
-
-        var supplier = new Supplier
-        {
-            Id = Guid.NewGuid(),
-            Code = request.Code.Trim(),
-            Name = request.Name.Trim(),
-            Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim(),
-            Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim(),
-            Address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim(),
-            IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow
-        };
-
-        _context.Suppliers.Add(supplier);
-        await _context.SaveChangesAsync();
-
-        var response = MapToResponse(supplier);
-
-        return CreatedAtAction(
-            nameof(GetById),
+        return CreatedAtRoute(
+            "GetSupplierById",
             new { id = supplier.Id },
-            ApiResponse<SupplierResponse>.SuccessResponse(
-                response,
-                "Supplier created successfully."));
+            response);
     }
 
     [HttpGet]
-    [ProducesResponseType(typeof(ApiResponse<IEnumerable<SupplierResponse>>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<ApiResponse<IEnumerable<SupplierResponse>>>> GetAll()
+    [ProducesResponseType(typeof(ApiResponse<List<SupplierResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAllAsync(
+        CancellationToken cancellationToken)
     {
-        var suppliers = await _context.Suppliers
-            .AsNoTracking()
-            .OrderByDescending(x => x.CreatedAt)
-            .Select(x => MapToResponse(x))
-            .ToListAsync();
+        var suppliers = await _supplierService.GetAllAsync(cancellationToken);
 
-        return Ok(ApiResponse<IEnumerable<SupplierResponse>>.SuccessResponse(suppliers));
+        return Ok(ApiResponse<List<SupplierResponse>>.SuccessResponse(
+            suppliers,
+            "Suppliers retrieved successfully."));
     }
 
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}", Name = "GetSupplierById")]
     [ProducesResponseType(typeof(ApiResponse<SupplierResponse>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiResponse<SupplierResponse>), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ApiResponse<SupplierResponse>>> GetById(Guid id)
-    {
-        var supplier = await _context.Suppliers
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == id);
-
-        if (supplier is null)
-        {
-            return NotFound(ApiResponse<SupplierResponse>.ErrorResponse(
-                "Supplier not found."));
-        }
-
-        return Ok(ApiResponse<SupplierResponse>.SuccessResponse(MapToResponse(supplier)));
-    }
-
-    [HttpPut("{id:guid}")]
-    [ProducesResponseType(typeof(ApiResponse<SupplierResponse>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiResponse<SupplierResponse>), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ApiResponse<SupplierResponse>), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ApiResponse<SupplierResponse>>> Update(
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetByIdAsync(
         Guid id,
-        UpdateSupplierRequest request)
+        CancellationToken cancellationToken)
     {
-        var validationResult = await _updateValidator.ValidateAsync(request);
-        if (!validationResult.IsValid)
-        {
-            return BadRequest(ApiResponse<SupplierResponse>.ErrorResponse(
-                "Validation failed.",
-                validationResult.Errors.Select(x => x.ErrorMessage)));
-        }
+        var supplier = await _supplierService.GetByIdAsync(
+            id,
+            cancellationToken);
 
-        var supplier = await _context.Suppliers.FirstOrDefaultAsync(x => x.Id == id);
         if (supplier is null)
         {
-            return NotFound(ApiResponse<SupplierResponse>.ErrorResponse(
+            return NotFound(ApiResponse<object>.ErrorResponse(
                 "Supplier not found."));
         }
 
-        var codeExists = await _context.Suppliers
-            .AnyAsync(x => x.Code == request.Code && x.Id != id);
-        if (codeExists)
+        return Ok(ApiResponse<SupplierResponse>.SuccessResponse(supplier));
+    }
+
+    [HttpPut("{id}")]
+    [ProducesResponseType(typeof(ApiResponse<SupplierResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateAsync(
+        Guid id,
+        [FromBody] UpdateSupplierRequest request,
+        CancellationToken cancellationToken)
+    {
+        var supplier = await _supplierService.UpdateAsync(
+            id,
+            request,
+            cancellationToken);
+
+        if (supplier is null)
         {
-            return BadRequest(ApiResponse<SupplierResponse>.ErrorResponse(
-                "Supplier code already exists."));
+            return NotFound(ApiResponse<object>.ErrorResponse(
+                "Supplier not found."));
         }
-
-        if (!string.IsNullOrWhiteSpace(request.Phone))
-        {
-            var phoneExists = await _context.Suppliers
-                .AnyAsync(x => x.Phone == request.Phone && x.Id != id);
-            if (phoneExists)
-            {
-                return BadRequest(ApiResponse<SupplierResponse>.ErrorResponse(
-                    "Supplier phone already exists."));
-            }
-        }
-
-        supplier.Code = request.Code.Trim();
-        supplier.Name = request.Name.Trim();
-        supplier.Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
-        supplier.Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
-        supplier.Address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
-        supplier.IsActive = request.IsActive;
-        supplier.UpdatedAt = DateTimeOffset.UtcNow;
-
-        await _context.SaveChangesAsync();
 
         return Ok(ApiResponse<SupplierResponse>.SuccessResponse(
-            MapToResponse(supplier),
+            supplier,
             "Supplier updated successfully."));
     }
 
-    [HttpDelete("{id:guid}")]
+    [HttpDelete("{id}")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ApiResponse<object>>> Delete(Guid id)
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteAsync(
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        var supplier = await _context.Suppliers.FirstOrDefaultAsync(x => x.Id == id);
-        if (supplier is null)
-        {
-            return NotFound(ApiResponse<object>.ErrorResponse("Supplier not found."));
-        }
+        var deleted = await _supplierService.DeleteAsync(
+            id,
+            cancellationToken);
 
-        var hasOrders = await _context.PurchaseOrders.AnyAsync(x => x.SupplierId == id);
-        if (hasOrders)
+        if (!deleted)
         {
-            return BadRequest(ApiResponse<object>.ErrorResponse(
-                "Cannot delete supplier because it has related purchase orders."));
+            return NotFound(ApiResponse<object>.ErrorResponse(
+                "Supplier not found."));
         }
-
-        _context.Suppliers.Remove(supplier);
-        await _context.SaveChangesAsync();
 
         return Ok(ApiResponse<object>.SuccessResponse(
             null,
             "Supplier deleted successfully."));
     }
-
-    private static SupplierResponse MapToResponse(Supplier supplier)
-    {
-        return new SupplierResponse
-        {
-            Id = supplier.Id,
-            Code = supplier.Code,
-            Name = supplier.Name,
-            Email = supplier.Email,
-            Phone = supplier.Phone,
-            Address = supplier.Address,
-            IsActive = supplier.IsActive,
-            CreatedAt = supplier.CreatedAt,
-            UpdatedAt = supplier.UpdatedAt
-        };
-    }
 }
+

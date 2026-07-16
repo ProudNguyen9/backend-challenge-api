@@ -34,13 +34,13 @@ public class CustomersController : ControllerBase
                 "Customer created successfully.");
 
         return CreatedAtRoute(
-     nameof(GetByIdAsync),
-     new { id = customer.Id },
-     response);
+            "GetCustomerById",
+            new { id = customer.Id },
+            response);
 
     }
 
-    [HttpGet("{id}", Name = nameof(GetByIdAsync))]
+    [HttpGet("{id}", Name = "GetCustomerById")]
     [ProducesResponseType(typeof(ApiResponse<CustomerResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetByIdAsync(

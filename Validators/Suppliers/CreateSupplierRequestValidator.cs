@@ -22,6 +22,7 @@ public class CreateSupplierRequestValidator : AbstractValidator<CreateSupplierRe
 
         RuleFor(x => x.Phone)
             .MaximumLength(30).WithMessage("Phone must not exceed 30 characters.")
+            .Matches(@"^\d+$").WithMessage("Phone must contain only digits.")
             .When(x => !string.IsNullOrWhiteSpace(x.Phone));
 
         RuleFor(x => x.Address)

@@ -1,0 +1,179 @@
+using AutoMapper;
+using BackendChallenge.Api.Exceptions;
+using BackendChallenge.Api.Models.Dtos.Units;
+using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Repositories.Interfaces;
+using BackendChallenge.Api.Services.Interfaces;
+using FluentValidation;
+
+namespace BackendChallenge.Api.Services;
+
+public class UnitService : IUnitService
+{
+    private readonly IUnitRepository _unitRepository;
+    private readonly IMapper _mapper;
+    private readonly IValidator<CreateUnitRequest> _createValidator;
+    private readonly IValidator<UpdateUnitRequest> _updateValidator;
+
+    public UnitService(
+        IUnitRepository unitRepository,
+        IMapper mapper,
+        IValidator<CreateUnitRequest> createValidator,
+        IValidator<UpdateUnitRequest> updateValidator)
+    {
+        _unitRepository = unitRepository;
+        _mapper = mapper;
+        _createValidator = createValidator;
+        _updateValidator = updateValidator;
+    }
+
+    public async Task<UnitResponse> CreateAsync(
+        CreateUnitRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _createValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var normalizedRequest = NormalizeRequest(request);
+        await EnsureUniqueNameAsync(normalizedRequest.Name, cancellationToken: cancellationToken);
+        await EnsureUniqueSymbolAsync(normalizedRequest.Symbol, cancellationToken: cancellationToken);
+
+        var unit = _mapper.Map<Unit>(normalizedRequest);
+        unit.IsActive = true;
+        unit.CreatedAt = DateTimeOffset.UtcNow;
+
+        var createdUnit = await _unitRepository.AddAsync(unit, cancellationToken);
+
+        return _mapper.Map<UnitResponse>(createdUnit);
+    }
+
+    public async Task<List<UnitResponse>> GetAllAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var units = await _unitRepository.GetAllAsync(cancellationToken);
+
+        return _mapper.Map<List<UnitResponse>>(units);
+    }
+
+    public async Task<UnitResponse?> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var unit = await _unitRepository.GetByIdAsync(id, cancellationToken);
+
+        return unit is null
+            ? null
+            : _mapper.Map<UnitResponse>(unit);
+    }
+
+    public async Task<UnitResponse?> UpdateAsync(
+        Guid id,
+        UpdateUnitRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _updateValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var unit = await _unitRepository.GetByIdAsync(id, cancellationToken);
+        if (unit is null)
+        {
+            return null;
+        }
+
+        var normalizedRequest = NormalizeRequest(request);
+        await EnsureUniqueNameAsync(
+            normalizedRequest.Name,
+            unit.Name,
+            cancellationToken);
+        await EnsureUniqueSymbolAsync(
+            normalizedRequest.Symbol,
+            unit.Symbol,
+            cancellationToken);
+
+        _mapper.Map(normalizedRequest, unit);
+        unit.UpdatedAt = DateTimeOffset.UtcNow;
+
+        await _unitRepository.UpdateAsync(unit, cancellationToken);
+
+        return _mapper.Map<UnitResponse>(unit);
+    }
+
+    public async Task<bool> DeleteAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var unit = await _unitRepository.GetByIdAsync(id, cancellationToken);
+        if (unit is null)
+        {
+            return false;
+        }
+
+        var hasProducts = await _unitRepository.HasProductsAsync(id, cancellationToken);
+        if (hasProducts)
+        {
+            throw new AppException(
+                "Cannot delete unit because it is being used by products.",
+                StatusCodes.Status409Conflict);
+        }
+
+        await _unitRepository.DeleteAsync(unit, cancellationToken);
+
+        return true;
+    }
+
+    private async Task EnsureUniqueNameAsync(
+        string name,
+        string? currentName = null,
+        CancellationToken cancellationToken = default)
+    {
+        var exists = await _unitRepository.ExistsByNameAsync(name, cancellationToken);
+
+        if (exists && name != currentName)
+        {
+            throw new AppException(
+                "Unit name already exists.",
+                StatusCodes.Status409Conflict);
+        }
+    }
+
+    private async Task EnsureUniqueSymbolAsync(
+        string symbol,
+        string? currentSymbol = null,
+        CancellationToken cancellationToken = default)
+    {
+        var exists = await _unitRepository.ExistsBySymbolAsync(symbol, cancellationToken);
+
+        if (exists && symbol != currentSymbol)
+        {
+            throw new AppException(
+                "Unit symbol already exists.",
+                StatusCodes.Status409Conflict);
+        }
+    }
+
+    private static string? NormalizeNullable(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? null
+            : value.Trim();
+    }
+
+    private static CreateUnitRequest NormalizeRequest(CreateUnitRequest request)
+    {
+        return new CreateUnitRequest
+        {
+            Name = request.Name.Trim(),
+            Symbol = request.Symbol.Trim(),
+            Description = NormalizeNullable(request.Description)
+        };
+    }
+
+    private static UpdateUnitRequest NormalizeRequest(UpdateUnitRequest request)
+    {
+        return new UpdateUnitRequest
+        {
+            Name = request.Name.Trim(),
+            Symbol = request.Symbol.Trim(),
+            Description = NormalizeNullable(request.Description),
+            IsActive = request.IsActive
+        };
+    }
+}

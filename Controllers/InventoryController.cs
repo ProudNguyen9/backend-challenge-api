@@ -1,0 +1,76 @@
+using BackendChallenge.Api.Models.Dtos.Inventory;
+using BackendChallenge.Api.Models.Responses;
+using BackendChallenge.Api.Services.Interfaces;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BackendChallenge.Api.Controllers;
+
+[ApiController]
+[Route("api/inventory")]
+public class InventoryController : ControllerBase
+{
+    private readonly IInventoryService _inventoryService;
+
+    public InventoryController(IInventoryService inventoryService)
+    {
+        _inventoryService = inventoryService;
+    }
+
+    [HttpPost("import")]
+    [ProducesResponseType(typeof(ApiResponse<InventoryResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ImportAsync(
+        [FromBody] InventoryImportRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _inventoryService.ImportAsync(request, cancellationToken);
+
+        return Ok(ApiResponse<InventoryResponse>.SuccessResponse(
+            result,
+            "Inventory imported successfully."));
+    }
+
+    [HttpPost("export")]
+    [ProducesResponseType(typeof(ApiResponse<InventoryResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ExportAsync(
+        [FromBody] InventoryExportRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _inventoryService.ExportAsync(request, cancellationToken);
+
+        return Ok(ApiResponse<InventoryResponse>.SuccessResponse(
+            result,
+            "Inventory exported successfully."));
+    }
+
+    [HttpGet("products/{productId:guid}")]
+    [ProducesResponseType(typeof(ApiResponse<InventoryResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetByProductIdAsync(
+        Guid productId,
+        CancellationToken cancellationToken)
+    {
+        var result = await _inventoryService.GetByProductIdAsync(productId, cancellationToken);
+
+        if (result is null)
+        {
+            return NotFound(ApiResponse<object>.ErrorResponse("Inventory not found."));
+        }
+
+        return Ok(ApiResponse<InventoryResponse>.SuccessResponse(result));
+    }
+
+    [HttpGet("transactions")]
+    [ProducesResponseType(typeof(ApiResponse<List<StockTransactionResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetTransactionsAsync(CancellationToken cancellationToken)
+    {
+        var result = await _inventoryService.GetTransactionsAsync(cancellationToken);
+
+        return Ok(ApiResponse<List<StockTransactionResponse>>.SuccessResponse(
+            result,
+            "Transactions retrieved successfully."));
+    }
+}

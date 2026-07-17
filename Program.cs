@@ -15,7 +15,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using Microsoft.IdentityModel.Tokens;
 using BackendChallenge.Api.Models.Dtos.Inventory;
+using BackendChallenge.Api.Models.DTOs.Auth;
 using BackendChallenge.Api.Validators.Inventory;
+using Microsoft.AspNetCore.Identity;
+using BackendChallenge.Api.Models.Entities;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,7 +30,7 @@ builder.Services.AddControllers();
 
 // Required for Swagger to discover API endpoints.
 builder.Services.AddEndpointsApiExplorer();
-
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 // Configure Swagger/OpenAPI.
 builder.Services.AddSwaggerGen(options =>
 {
@@ -67,8 +70,10 @@ builder.Services.AddScoped<IUnitService, UnitService>();
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IInventoryRepository, InventoryRepository>();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IValidator<InventoryImportRequest>, InventoryImportRequestValidator>();
 builder.Services.AddScoped<IValidator<InventoryExportRequest>, InventoryExportRequestValidator>();
+builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
 var jwtKey = builder.Configuration["Jwt:Key"];
 var jwtIssuer = builder.Configuration["Jwt:Issuer"];
 var jwtAudience = builder.Configuration["Jwt:Audience"];

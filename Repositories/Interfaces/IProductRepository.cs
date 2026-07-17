@@ -1,0 +1,37 @@
+using BackendChallenge.Api.Models.Entities;
+
+namespace BackendChallenge.Api.Repositories.Interfaces;
+
+public interface IProductRepository
+{
+    Task<bool> ExistsBySkuAsync(
+        string sku,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> CategoryExistsAsync(
+        Guid categoryId,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> UnitExistsAsync(
+        Guid unitId,
+        CancellationToken cancellationToken = default);
+
+    Task<Product> AddAsync(
+        Product product,
+        CancellationToken cancellationToken = default);
+
+    Task<Product?> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default);
+
+    Task<List<Product>> GetAllAsync(
+        CancellationToken cancellationToken = default);
+
+    Task UpdateAsync(
+        Product product,
+        CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(
+        Product product,
+        CancellationToken cancellationToken = default);
+}

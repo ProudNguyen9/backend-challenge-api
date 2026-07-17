@@ -1,0 +1,122 @@
+using BackendChallenge.Api.Models.Dtos.Suppliers;
+using BackendChallenge.Api.Models.Responses;
+using BackendChallenge.Api.Services.Interfaces;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BackendChallenge.Api.Controllers;
+
+[ApiController]
+[Route("api/suppliers")]
+public class SuppliersController : ControllerBase
+{
+    private readonly ISupplierService _supplierService;
+
+    public SuppliersController(ISupplierService supplierService)
+    {
+        _supplierService = supplierService;
+    }
+
+    [HttpPost]
+    [ProducesResponseType(typeof(ApiResponse<SupplierResponse>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateAsync(
+        [FromBody] CreateSupplierRequest request,
+        CancellationToken cancellationToken)
+    {
+        var supplier = await _supplierService.CreateAsync(
+            request,
+            cancellationToken);
+
+        var response = ApiResponse<SupplierResponse>.SuccessResponse(
+            supplier,
+            "Supplier created successfully.");
+
+        return CreatedAtRoute(
+            "GetSupplierById",
+            new { id = supplier.Id },
+            response);
+    }
+
+    [HttpGet]
+    [ProducesResponseType(typeof(ApiResponse<List<SupplierResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAllAsync(
+        CancellationToken cancellationToken)
+    {
+        var suppliers = await _supplierService.GetAllAsync(cancellationToken);
+
+        return Ok(ApiResponse<List<SupplierResponse>>.SuccessResponse(
+            suppliers,
+            "Suppliers retrieved successfully."));
+    }
+
+    [HttpGet("{id}", Name = "GetSupplierById")]
+    [ProducesResponseType(typeof(ApiResponse<SupplierResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var supplier = await _supplierService.GetByIdAsync(
+            id,
+            cancellationToken);
+
+        if (supplier is null)
+        {
+            return NotFound(ApiResponse<object>.ErrorResponse(
+                "Supplier not found."));
+        }
+
+        return Ok(ApiResponse<SupplierResponse>.SuccessResponse(supplier));
+    }
+
+    [HttpPut("{id}")]
+    [ProducesResponseType(typeof(ApiResponse<SupplierResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateAsync(
+        Guid id,
+        [FromBody] UpdateSupplierRequest request,
+        CancellationToken cancellationToken)
+    {
+        var supplier = await _supplierService.UpdateAsync(
+            id,
+            request,
+            cancellationToken);
+
+        if (supplier is null)
+        {
+            return NotFound(ApiResponse<object>.ErrorResponse(
+                "Supplier not found."));
+        }
+
+        return Ok(ApiResponse<SupplierResponse>.SuccessResponse(
+            supplier,
+            "Supplier updated successfully."));
+    }
+
+    [HttpDelete("{id}")]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteAsync(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var deleted = await _supplierService.DeleteAsync(
+            id,
+            cancellationToken);
+
+        if (!deleted)
+        {
+            return NotFound(ApiResponse<object>.ErrorResponse(
+                "Supplier not found."));
+        }
+
+        return Ok(ApiResponse<object>.SuccessResponse(
+            null,
+            "Supplier deleted successfully."));
+    }
+}
+

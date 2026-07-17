@@ -1,0 +1,106 @@
+using BackendChallenge.Api.Models.Dtos.Products;
+using BackendChallenge.Api.Models.Responses;
+using BackendChallenge.Api.Services.Interfaces;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BackendChallenge.Api.Controllers;
+
+[ApiController]
+[Route("api/products")]
+public class ProductsController : ControllerBase
+{
+    private readonly IProductService _productService;
+
+    public ProductsController(IProductService productService)
+    {
+        _productService = productService;
+    }
+
+    [HttpPost]
+    [ProducesResponseType(typeof(ApiResponse<ProductResponse>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateAsync(
+        [FromBody] CreateProductRequest request,
+        CancellationToken cancellationToken)
+    {
+        var product = await _productService.CreateAsync(request, cancellationToken);
+
+        var response = ApiResponse<ProductResponse>.SuccessResponse(
+            product,
+            "Product created successfully.");
+
+        return CreatedAtRoute(
+            "GetProductById",
+            new { id = product.Id },
+            response);
+    }
+
+    [HttpGet]
+    [ProducesResponseType(typeof(ApiResponse<List<ProductResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAllAsync(CancellationToken cancellationToken)
+    {
+        var products = await _productService.GetAllAsync(cancellationToken);
+
+        return Ok(ApiResponse<List<ProductResponse>>.SuccessResponse(
+            products,
+            "Products retrieved successfully."));
+    }
+
+    [HttpGet("{id}", Name = "GetProductById")]
+    [ProducesResponseType(typeof(ApiResponse<ProductResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var product = await _productService.GetByIdAsync(id, cancellationToken);
+
+        if (product is null)
+        {
+            return NotFound(ApiResponse<object>.ErrorResponse("Product not found."));
+        }
+
+        return Ok(ApiResponse<ProductResponse>.SuccessResponse(product));
+    }
+
+    [HttpPut("{id}")]
+    [ProducesResponseType(typeof(ApiResponse<ProductResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateAsync(
+        Guid id,
+        [FromBody] UpdateProductRequest request,
+        CancellationToken cancellationToken)
+    {
+        var product = await _productService.UpdateAsync(id, request, cancellationToken);
+
+        if (product is null)
+        {
+            return NotFound(ApiResponse<object>.ErrorResponse("Product not found."));
+        }
+
+        return Ok(ApiResponse<ProductResponse>.SuccessResponse(
+            product,
+            "Product updated successfully."));
+    }
+
+    [HttpDelete("{id}")]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteAsync(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var deleted = await _productService.DeleteAsync(id, cancellationToken);
+
+        if (!deleted)
+        {
+            return NotFound(ApiResponse<object>.ErrorResponse("Product not found."));
+        }
+        return Ok(ApiResponse<object>.SuccessResponse(
+            null,
+            "Product deleted successfully."));
+    }
+}

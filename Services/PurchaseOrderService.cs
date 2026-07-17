@@ -1,3 +1,4 @@
+using AutoMapper;
 using BackendChallenge.Api.Exceptions;
 using BackendChallenge.Api.Models.Dtos.PurchaseOrders;
 using BackendChallenge.Api.Models.Entities;
@@ -9,17 +10,20 @@ namespace BackendChallenge.Api.Services;
 
 public class PurchaseOrderService : IPurchaseOrderService
 {
-  private readonly IPurchaseOrderRepository _purchaseOrderRepository;
+    private readonly IPurchaseOrderRepository _purchaseOrderRepository;
     private readonly IInventoryRepository _inventoryRepository;
+    private readonly IMapper _mapper;
     private readonly IValidator<CreatePurchaseOrderRequest> _validator;
 
     public PurchaseOrderService(
         IPurchaseOrderRepository purchaseOrderRepository,
         IInventoryRepository inventoryRepository,
+        IMapper mapper,
         IValidator<CreatePurchaseOrderRequest> validator)
     {
         _purchaseOrderRepository = purchaseOrderRepository;
         _inventoryRepository = inventoryRepository;
+        _mapper = mapper;
         _validator = validator;
     }
 
@@ -74,7 +78,7 @@ public class PurchaseOrderService : IPurchaseOrderService
         var createdOrder = await _purchaseOrderRepository
             .GetByIdAsync(purchaseOrder.Id, cancellationToken);
 
-        return MapToResponse(createdOrder!);
+        return _mapper.Map<PurchaseOrderResponse>(createdOrder!);
     }
 
     public async Task<List<PurchaseOrderResponse>> GetAllAsync(
@@ -82,7 +86,7 @@ public class PurchaseOrderService : IPurchaseOrderService
     {
         var orders = await _purchaseOrderRepository.GetAllAsync(cancellationToken);
 
-        return orders.Select(MapToResponse).ToList();
+        return _mapper.Map<List<PurchaseOrderResponse>>(orders);
     }
 
     public async Task<PurchaseOrderResponse?> GetByIdAsync(
@@ -91,7 +95,7 @@ public class PurchaseOrderService : IPurchaseOrderService
     {
         var order = await _purchaseOrderRepository.GetByIdAsync(id, cancellationToken);
 
-        return order is null ? null : MapToResponse(order);
+        return order is null ? null : _mapper.Map<PurchaseOrderResponse>(order);
     }
 
     public async Task<PurchaseOrderResponse> ConfirmAsync(
@@ -163,7 +167,7 @@ public class PurchaseOrderService : IPurchaseOrderService
 
         await _purchaseOrderRepository.SaveChangesAsync(cancellationToken);
 
-        return MapToResponse(order);
+        return _mapper.Map<PurchaseOrderResponse>(order);
     }
 
     public async Task<PurchaseOrderResponse> CancelAsync(
@@ -193,40 +197,11 @@ public class PurchaseOrderService : IPurchaseOrderService
 
         await _purchaseOrderRepository.SaveChangesAsync(cancellationToken);
 
-        return MapToResponse(order);
+        return _mapper.Map<PurchaseOrderResponse>(order);
     }
 
     private static string GenerateOrderNumber()
     {
         return $"PO-{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}";
-    }
-
-    private static PurchaseOrderResponse MapToResponse(PurchaseOrder order)
-    {
-        return new PurchaseOrderResponse
-        {
-            Id = order.Id,
-            OrderNumber = order.OrderNumber,
-            SupplierId = order.SupplierId,
-            SupplierName = order.Supplier?.Name ?? string.Empty,
-            CreatedBy = order.CreatedBy,
-            Status = order.Status,
-            OrderDate = order.OrderDate,
-            TotalAmount = order.TotalAmount,
-            Note = order.Note,
-            ConfirmedAt = order.ConfirmedAt,
-            CancelledAt = order.CancelledAt,
-            CreatedAt = order.CreatedAt,
-            UpdatedAt = order.UpdatedAt,
-            Items = order.Items.Select(item => new PurchaseOrderItemResponse
-            {
-                Id = item.Id,
-                ProductId = item.ProductId,
-                ProductName = item.Product?.Name ?? string.Empty,
-                Quantity = item.Quantity,
-                UnitPrice = item.UnitPrice,
-                LineTotal = item.LineTotal
-            }).ToList()
-        };
     }
 }

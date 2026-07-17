@@ -1,0 +1,245 @@
+using AutoMapper;
+using BackendChallenge.Api.Exceptions;
+using BackendChallenge.Api.Models.Dtos.SalesOrders;
+using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Repositories.Interfaces;
+using BackendChallenge.Api.Services.Interfaces;
+using FluentValidation;
+
+namespace BackendChallenge.Api.Services;
+
+public class SalesOrderService : ISalesOrderService
+{
+    private readonly ISalesOrderRepository _salesOrderRepository;
+    private readonly IInventoryRepository _inventoryRepository;
+    private readonly IMapper _mapper;
+    private readonly IValidator<CreateSalesOrderRequest> _validator;
+
+    public SalesOrderService(
+        ISalesOrderRepository salesOrderRepository,
+        IInventoryRepository inventoryRepository,
+        IMapper mapper,
+        IValidator<CreateSalesOrderRequest> validator)
+    {
+        _salesOrderRepository = salesOrderRepository;
+        _inventoryRepository = inventoryRepository;
+        _mapper = mapper;
+        _validator = validator;
+    }
+
+    public async Task<SalesOrderResponse> CreateAsync(
+        Guid userId,
+        CreateSalesOrderRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _validator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var customerExists = await _salesOrderRepository
+            .CustomerExistsAsync(request.CustomerId, cancellationToken);
+
+        if (!customerExists)
+        {
+            throw new AppException("Customer not found.", StatusCodes.Status404NotFound);
+        }
+
+        var salesOrder = new SalesOrder
+        {
+            OrderNumber = GenerateOrderNumber(),
+            CustomerId = request.CustomerId,
+            CreatedBy = userId,
+            Status = "DRAFT",
+            PaymentStatus = "UNPAID",
+            OrderDate = DateTimeOffset.UtcNow,
+            Note = request.Note?.Trim(),
+            Items = []
+        };
+
+        foreach (var requestItem in request.Items)
+        {
+            var product = await _salesOrderRepository
+                .GetProductByIdAsync(requestItem.ProductId, cancellationToken);
+
+            if (product is null)
+            {
+                throw new AppException("Product not found.", StatusCodes.Status404NotFound);
+            }
+
+            if (!product.IsActive)
+            {
+                throw new AppException(
+                    $"Product {product.Name} is inactive.",
+                    StatusCodes.Status400BadRequest);
+            }
+
+            var inventory = await _salesOrderRepository
+                .GetInventoryByProductIdAsync(requestItem.ProductId, cancellationToken);
+
+            var currentStock = inventory?.Quantity ?? 0;
+
+            if (currentStock < requestItem.Quantity)
+            {
+                throw new AppException(
+                    $"Product {product.Name} does not have enough stock.",
+                    StatusCodes.Status400BadRequest);
+            }
+
+            var unitPrice = product.SellingPrice;
+            var lineTotal = requestItem.Quantity * unitPrice;
+
+            salesOrder.Items.Add(new SalesOrderItem
+            {
+                ProductId = product.Id,
+                Quantity = requestItem.Quantity,
+                UnitPrice = unitPrice,
+                LineTotal = lineTotal
+            });
+        }
+
+        salesOrder.TotalAmount = salesOrder.Items.Sum(x => x.LineTotal);
+
+        await _salesOrderRepository.AddAsync(salesOrder, cancellationToken);
+        await _salesOrderRepository.SaveChangesAsync(cancellationToken);
+
+        var createdOrder = await _salesOrderRepository
+            .GetByIdAsync(salesOrder.Id, cancellationToken);
+
+        return _mapper.Map<SalesOrderResponse>(createdOrder!);
+    }
+
+    public async Task<List<SalesOrderResponse>> GetAllAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var orders = await _salesOrderRepository.GetAllAsync(cancellationToken);
+
+        return _mapper.Map<List<SalesOrderResponse>>(orders);
+    }
+
+    public async Task<SalesOrderResponse?> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _salesOrderRepository.GetByIdAsync(id, cancellationToken);
+
+        return order is null ? null : _mapper.Map<SalesOrderResponse>(order);
+    }
+
+    public async Task<SalesOrderResponse> ConfirmAsync(
+        Guid id,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _salesOrderRepository.GetByIdAsync(id, cancellationToken);
+
+        if (order is null)
+        {
+            throw new AppException("Sales order not found.", StatusCodes.Status404NotFound);
+        }
+
+        if (order.Status == "CONFIRMED")
+        {
+            throw new AppException("Sales order is already confirmed.", StatusCodes.Status400BadRequest);
+        }
+
+        if (order.Status == "CANCELLED")
+        {
+            throw new AppException("Cancelled sales order cannot be confirmed.", StatusCodes.Status400BadRequest);
+        }
+
+        if (order.Items.Count == 0)
+        {
+            throw new AppException("Sales order must have at least one item.", StatusCodes.Status400BadRequest);
+        }
+
+        foreach (var item in order.Items)
+        {
+            var inventory = await _inventoryRepository
+                .GetByProductIdAsync(item.ProductId, cancellationToken);
+
+            var currentStock = inventory?.Quantity ?? 0;
+
+            if (currentStock < item.Quantity)
+            {
+                throw new AppException(
+                    $"Product {item.Product.Name} does not have enough stock.",
+                    StatusCodes.Status400BadRequest);
+            }
+        }
+
+        foreach (var item in order.Items)
+        {
+            var inventory = await _inventoryRepository
+                .GetByProductIdAsync(item.ProductId, cancellationToken);
+
+            if (inventory is null)
+            {
+                throw new AppException(
+                    $"Inventory of product {item.Product.Name} not found.",
+                    StatusCodes.Status400BadRequest);
+            }
+
+            var quantityBefore = inventory.Quantity;
+            var quantityAfter = quantityBefore - item.Quantity;
+
+            inventory.Quantity = quantityAfter;
+            inventory.UpdatedAt = DateTimeOffset.UtcNow;
+
+            await _inventoryRepository.UpdateInventoryAsync(inventory, cancellationToken);
+
+            await _inventoryRepository.AddTransactionAsync(new StockTransaction
+            {
+                ProductId = item.ProductId,
+                CreatedBy = userId,
+                TransactionType = "EXPORT",
+                Quantity = item.Quantity,
+                QuantityBefore = quantityBefore,
+                QuantityAfter = quantityAfter,
+                ReferenceType = "SALES_ORDER",
+                ReferenceId = order.Id,
+                Reason = $"Confirm sales order {order.OrderNumber}"
+            }, cancellationToken);
+        }
+
+        order.Status = "CONFIRMED";
+        order.ConfirmedAt = DateTimeOffset.UtcNow;
+        order.UpdatedAt = DateTimeOffset.UtcNow;
+
+        await _salesOrderRepository.SaveChangesAsync(cancellationToken);
+
+        return _mapper.Map<SalesOrderResponse>(order);
+    }
+
+    public async Task<SalesOrderResponse> CancelAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _salesOrderRepository.GetByIdAsync(id, cancellationToken);
+
+        if (order is null)
+        {
+            throw new AppException("Sales order not found.", StatusCodes.Status404NotFound);
+        }
+
+        if (order.Status == "CONFIRMED")
+        {
+            throw new AppException("Confirmed sales order cannot be cancelled.", StatusCodes.Status400BadRequest);
+        }
+
+        if (order.Status == "CANCELLED")
+        {
+            throw new AppException("Sales order is already cancelled.", StatusCodes.Status400BadRequest);
+        }
+
+        order.Status = "CANCELLED";
+        order.CancelledAt = DateTimeOffset.UtcNow;
+        order.UpdatedAt = DateTimeOffset.UtcNow;
+
+        await _salesOrderRepository.SaveChangesAsync(cancellationToken);
+
+        return _mapper.Map<SalesOrderResponse>(order);
+    }
+
+    private static string GenerateOrderNumber()
+    {
+        return $"SO-{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}";
+    }
+}

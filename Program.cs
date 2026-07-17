@@ -19,9 +19,12 @@ using BackendChallenge.Api.Models.DTOs.Auth;
 using BackendChallenge.Api.Validators.Inventory;
 using Microsoft.AspNetCore.Identity;
 using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Services.Auth;
+using DotNetEnv;
 
 var builder = WebApplication.CreateBuilder(args);
 
+Env.Load();
 builder.Configuration.AddEnvironmentVariables();
 // Add services to the container.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
@@ -71,6 +74,7 @@ builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IInventoryRepository, InventoryRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IValidator<InventoryImportRequest>, InventoryImportRequestValidator>();
 builder.Services.AddScoped<IValidator<InventoryExportRequest>, InventoryExportRequestValidator>();
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));

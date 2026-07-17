@@ -1,0 +1,231 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using BackendChallenge.Api.Exceptions;
+using BackendChallenge.Api.Models.DTOs.Auth;
+using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Repositories.Interfaces;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+
+namespace BackendChallenge.Api.Services.Auth;
+
+public sealed class AuthService : IAuthService
+{
+    private readonly IUserRepository _userRepository;
+    private readonly IPasswordHasher<User> _passwordHasher;
+    private readonly JwtSettings _jwtSettings;
+
+    public AuthService(
+        IUserRepository userRepository,
+        IPasswordHasher<User> passwordHasher,
+        IOptions<JwtSettings> jwtOptions)
+    {
+        _userRepository = userRepository;
+        _passwordHasher = passwordHasher;
+        _jwtSettings = jwtOptions.Value;
+    }
+
+    public async Task<UserProfileResponse> RegisterAsync(
+        RegisterRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var email = NormalizeEmail(request.Email);
+
+        var emailExists = await _userRepository.ExistsByEmailAsync(
+            email,
+            cancellationToken);
+
+        if (emailExists)
+        {
+            throw new InvalidOperationException(
+                "Email is already registered.");
+        }
+
+        var user = new User
+        {
+            Email = email,
+            FullName = request.FullName.Trim(),
+            Phone = NormalizePhone(request.Phone)
+        };
+
+        user.PasswordHash = _passwordHasher.HashPassword(
+            user,
+            request.Password);
+
+        await _userRepository.AddAsync(
+            user,
+            cancellationToken);
+
+        await _userRepository.SaveChangesAsync(
+            cancellationToken);
+
+        return MapToProfile(user);
+    }
+
+    public async Task<AuthResponse> LoginAsync(
+        LoginRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var email = NormalizeEmail(request.Email);
+
+        var user = await _userRepository.GetByEmailWithRolesAsync(
+            email,
+            cancellationToken);
+
+        if (user is null || !user.IsActive)
+        {
+            throw new AppException(
+                "Invalid email or password.",
+                 StatusCodes.Status401Unauthorized);
+        }
+
+        var verificationResult =
+            _passwordHasher.VerifyHashedPassword(
+                user,
+                user.PasswordHash,
+                request.Password);
+
+        if (verificationResult == PasswordVerificationResult.Failed)
+        {
+            throw new AppException(
+                "Invalid email or password.",
+                StatusCodes.Status401Unauthorized);
+        }
+
+        if (verificationResult ==
+            PasswordVerificationResult.SuccessRehashNeeded)
+        {
+            user.PasswordHash = _passwordHasher.HashPassword(
+                user,
+                request.Password);
+
+            user.UpdatedAt = DateTimeOffset.UtcNow;
+
+            await _userRepository.SaveChangesAsync(
+                cancellationToken);
+        }
+
+        var roles = user.UserRoles
+            .Select(userRole => userRole.Role.Name)
+            .Where(role => !string.IsNullOrWhiteSpace(role))
+            .Distinct()
+            .ToList();
+
+        var (accessToken, expiresAt) =
+            GenerateAccessToken(user, roles);
+
+        return new AuthResponse
+        {
+            AccessToken = accessToken,
+            TokenType = "Bearer",
+            ExpiresAt = expiresAt,
+            User = MapToProfile(user)
+        };
+    }
+
+    public async Task<UserProfileResponse> GetProfileAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _userRepository.GetProfileByIdAsync(
+            userId,
+            cancellationToken);
+
+        if (user is null || !user.IsActive)
+        {
+            throw new AppException(
+                "User was not found.",
+                StatusCodes.Status404NotFound);
+        }
+
+        return MapToProfile(user);
+    }
+
+    private (string AccessToken, DateTimeOffset ExpiresAt)
+        GenerateAccessToken(
+            User user,
+            IEnumerable<string> roles)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var expiresAt = now.AddMinutes(
+            _jwtSettings.ExpireMinutes);
+
+        var claims = new List<Claim>
+        {
+            new(
+                ClaimTypes.NameIdentifier,
+                user.Id.ToString()),
+
+            new(
+                ClaimTypes.Email,
+                user.Email),
+
+            new(
+                ClaimTypes.Name,
+                user.FullName),
+
+            new(
+                JwtRegisteredClaimNames.Jti,
+                Guid.NewGuid().ToString())
+        };
+
+        foreach (var role in roles)
+        {
+            claims.Add(new Claim(
+                ClaimTypes.Role,
+                role));
+        }
+
+        var securityKey = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(_jwtSettings.Key));
+
+        var credentials = new SigningCredentials(
+            securityKey,
+            SecurityAlgorithms.HmacSha256);
+
+        var jwtToken = new JwtSecurityToken(
+            issuer: _jwtSettings.Issuer,
+            audience: _jwtSettings.Audience,
+            claims: claims,
+            notBefore: now.UtcDateTime,
+            expires: expiresAt.UtcDateTime,
+            signingCredentials: credentials);
+
+        var accessToken = new JwtSecurityTokenHandler()
+            .WriteToken(jwtToken);
+
+        return (accessToken, expiresAt);
+    }
+
+    private static string NormalizeEmail(string email)
+    {
+        return email.Trim().ToLowerInvariant();
+    }
+
+    private static string? NormalizePhone(string? phone)
+    {
+        return string.IsNullOrWhiteSpace(phone)
+            ? null
+            : phone.Trim();
+    }
+
+    private static UserProfileResponse MapToProfile(User user)
+    {
+        return new UserProfileResponse
+        {
+            Id = user.Id,
+            Email = user.Email,
+            FullName = user.FullName,
+            Phone = user.Phone,
+            IsActive = user.IsActive,
+            CreatedAt = user.CreatedAt,
+            Roles = user.UserRoles
+                .Select(userRole => userRole.Role.Name)
+                .Where(role => !string.IsNullOrWhiteSpace(role))
+                .Distinct()
+                .ToList()
+        };
+    }
+}

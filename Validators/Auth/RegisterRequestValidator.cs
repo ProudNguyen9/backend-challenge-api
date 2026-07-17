@@ -13,7 +13,7 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
 
         RuleFor(x => x.Password)
             .NotEmpty().WithMessage("Password is required.")
-            .MinimumLength(8).WithMessage("Password must be at least 8 characters.");
+            .MinimumLength(6).WithMessage("Password must be at least 6 characters.");
 
         RuleFor(x => x.FullName)
             .NotEmpty().WithMessage("Full name is required.")

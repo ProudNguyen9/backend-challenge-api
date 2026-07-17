@@ -1,0 +1,114 @@
+using BackendChallenge.Api.Models.Dtos.Customers;
+using BackendChallenge.Api.Models.Responses;
+using BackendChallenge.Api.Services.Interfaces;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BackendChallenge.Api.Controllers;
+
+[ApiController]
+[Route("api/customers")]
+public class CustomersController : ControllerBase
+{
+    private readonly ICustomerService _customerService;
+
+    public CustomersController(ICustomerService customerService)
+    {
+        _customerService = customerService;
+    }
+
+    [HttpPost]
+    [ProducesResponseType(typeof(ApiResponse<CustomerResponse>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateAsync(
+        [FromBody] CreateCustomerRequest request,
+        CancellationToken cancellationToken)
+    {
+        var customer = await _customerService.CreateAsync(
+            request,
+            cancellationToken);
+
+        var response =
+            ApiResponse<CustomerResponse>.SuccessResponse(
+                customer,
+                "Customer created successfully.");
+
+        return CreatedAtRoute(
+            "GetCustomerById",
+            new { id = customer.Id },
+            response);
+
+    }
+
+    [HttpGet("{id}", Name = "GetCustomerById")]
+    [ProducesResponseType(typeof(ApiResponse<CustomerResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetByIdAsync(
+     Guid id,
+     CancellationToken cancellationToken)
+    {
+        var customer = await _customerService.GetByIdAsync(
+            id,
+            cancellationToken);
+
+        if (customer is null)
+        {
+            return NotFound(
+                ApiResponse<object>.ErrorResponse(
+                    "Customer not found."));
+        }
+
+        return Ok(
+            ApiResponse<CustomerResponse>.SuccessResponse(customer));
+    }
+    [HttpGet]
+    [ProducesResponseType(typeof(ApiResponse<List<CustomerResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAllAsync(CancellationToken cancellationToken)
+    {
+        var customers = await _customerService.GetAllAsync(cancellationToken);
+
+        return Ok(
+            ApiResponse<List<CustomerResponse>>.SuccessResponse(
+                customers,
+                "Customers retrieved successfully."));
+    }
+    [HttpPut("{id}")]
+    [ProducesResponseType(typeof(ApiResponse<CustomerResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateAsync(
+        Guid id,
+        [FromBody] UpdateCustomerRequest request,
+        CancellationToken cancellationToken)
+    {
+        var customer = await _customerService.UpdateAsync(id, request, cancellationToken);
+
+        if (customer is null)
+        {
+            return NotFound(
+                ApiResponse<object>.ErrorResponse("Customer not found."));
+        }
+
+        return Ok(
+            ApiResponse<CustomerResponse>.SuccessResponse(
+                customer,
+                "Customer updated successfully."));
+    }
+
+    [HttpDelete("{id}")]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteAsync(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        await _customerService.DeleteAsync(id, cancellationToken);
+
+        return Ok(
+            ApiResponse<object>.SuccessResponse(
+                null,
+                "Customer deleted successfully."));
+    }
+
+}

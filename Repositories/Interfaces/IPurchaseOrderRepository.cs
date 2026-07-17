@@ -1,0 +1,12 @@
+using BackendChallenge.Api.Models.Entities;
+
+namespace BackendChallenge.Api.Repositories.Interfaces;
+
+public interface IPurchaseOrderRepository
+{
+    Task<bool> SupplierExistsAsync(Guid supplierId, CancellationToken cancellationToken);
+    Task AddAsync(PurchaseOrder purchaseOrder, CancellationToken cancellationToken);
+    Task<List<PurchaseOrder>> GetAllAsync(CancellationToken cancellationToken);
+    Task<PurchaseOrder?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task SaveChangesAsync(CancellationToken cancellationToken);
+}

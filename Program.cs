@@ -21,6 +21,9 @@ using Microsoft.AspNetCore.Identity;
 using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Services.Auth;
 using DotNetEnv;
+using BackendChallenge.Api.Models.Dtos.PurchaseOrders;
+using BackendChallenge.Api.Validators.PurchaseOrders;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -77,6 +80,10 @@ builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IValidator<InventoryImportRequest>, InventoryImportRequestValidator>();
 builder.Services.AddScoped<IValidator<InventoryExportRequest>, InventoryExportRequestValidator>();
+builder.Services.AddScoped<IValidator<CreatePurchaseOrderRequest>, CreatePurchaseOrderRequestValidator>();
+builder.Services.AddScoped<IValidator<CreatePurchaseOrderItemRequest>, CreatePurchaseOrderItemRequestValidator>();
+
+
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
 var jwtKey = builder.Configuration["Jwt:Key"];
 var jwtIssuer = builder.Configuration["Jwt:Issuer"];
@@ -140,3 +147,4 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+

@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 using AutoMapper;
 using BackendChallenge.Api.Data;
 using BackendChallenge.Api.Middlewares;
@@ -9,15 +10,16 @@ using BackendChallenge.Api.Services.Interfaces;
 using BackendChallenge.Api.Profiles;
 using FluentValidation;
 using FluentValidation.AspNetCore;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
+using Microsoft.IdentityModel.Tokens;
 using BackendChallenge.Api.Models.Dtos.Inventory;
 using BackendChallenge.Api.Validators.Inventory;
 
 var builder = WebApplication.CreateBuilder(args);
 
-LoadDotEnvFile(builder.Environment.ContentRootPath);
-
+builder.Configuration.AddEnvironmentVariables();
 // Add services to the container.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 // Add services to the container.
@@ -67,6 +69,42 @@ builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IInventoryRepository, InventoryRepository>();
 builder.Services.AddScoped<IValidator<InventoryImportRequest>, InventoryImportRequestValidator>();
 builder.Services.AddScoped<IValidator<InventoryExportRequest>, InventoryExportRequestValidator>();
+var jwtKey = builder.Configuration["Jwt:Key"];
+var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+var jwtAudience = builder.Configuration["Jwt:Audience"];
+var jwtExpireMinutes = builder.Configuration.GetValue<int>("Jwt:ExpireMinutes");
+
+if (string.IsNullOrWhiteSpace(jwtKey))
+{
+    throw new InvalidOperationException("JWT key is not configured.");
+}
+
+if (jwtExpireMinutes <= 0)
+{
+    throw new InvalidOperationException("JWT expire minutes must be greater than 0.");
+}
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtIssuer,
+            ValidAudience = jwtAudience,
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(jwtKey)
+            ),
+            ClockSkew = TimeSpan.Zero
+        };
+    });
+
+builder.Services.AddAuthorization();
+
 var app = builder.Build();
 
 // Enable Swagger in development environment.
@@ -87,48 +125,9 @@ if (app.Environment.IsDevelopment())
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 
 app.Run();
-
-static void LoadDotEnvFile(string contentRootPath)
-{
-    var envPath = Path.Combine(contentRootPath, ".env");
-
-    if (!File.Exists(envPath))
-    {
-        return;
-    }
-
-    foreach (var rawLine in File.ReadAllLines(envPath))
-    {
-        var line = rawLine.Trim();
-
-        if (string.IsNullOrWhiteSpace(line) || line.StartsWith('#'))
-        {
-            continue;
-        }
-
-        var separatorIndex = line.IndexOf('=');
-        if (separatorIndex <= 0)
-        {
-            continue;
-        }
-
-        var key = line[..separatorIndex].Trim();
-        var value = line[(separatorIndex + 1)..].Trim();
-
-        if (
-            (value.StartsWith('"') && value.EndsWith('"'))
-            || (value.StartsWith('\'') && value.EndsWith('\''))
-        )
-        {
-            value = value[1..^1];
-        }
-
-        Environment.SetEnvironmentVariable(key, value);
-    }
-}
-
-

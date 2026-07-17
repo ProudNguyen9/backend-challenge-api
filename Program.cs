@@ -1,18 +1,25 @@
 using System;
+using System.IO;
+using System.Text;
 using AutoMapper;
 using BackendChallenge.Api.Data;
 using BackendChallenge.Api.Middlewares;
+using BackendChallenge.Api.Models.DTOs.Auth;
+using BackendChallenge.Api.Models.Dtos.Inventory;
+using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Repositories;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services;
 using BackendChallenge.Api.Services.Interfaces;
 using BackendChallenge.Api.Profiles;
+using BackendChallenge.Api.Validators.Inventory;
 using FluentValidation;
 using FluentValidation.AspNetCore;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using BackendChallenge.Api.Models.Dtos.Inventory;
-using BackendChallenge.Api.Validators.Inventory;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,7 +32,7 @@ builder.Services.AddControllers();
 
 // Required for Swagger to discover API endpoints.
 builder.Services.AddEndpointsApiExplorer();
-
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 // Configure Swagger/OpenAPI.
 builder.Services.AddSwaggerGen(options =>
 {
@@ -65,8 +72,45 @@ builder.Services.AddScoped<IUnitService, UnitService>();
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IInventoryRepository, InventoryRepository>();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IValidator<InventoryImportRequest>, InventoryImportRequestValidator>();
 builder.Services.AddScoped<IValidator<InventoryExportRequest>, InventoryExportRequestValidator>();
+builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
+var jwtKey = builder.Configuration["Jwt:Key"];
+var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+var jwtAudience = builder.Configuration["Jwt:Audience"];
+var jwtExpireMinutes = builder.Configuration.GetValue<int>("Jwt:ExpireMinutes");
+
+if (string.IsNullOrWhiteSpace(jwtKey))
+{
+    throw new InvalidOperationException("JWT key is not configured.");
+}
+
+if (jwtExpireMinutes <= 0)
+{
+    throw new InvalidOperationException("JWT expire minutes must be greater than 0.");
+}
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtIssuer,
+            ValidAudience = jwtAudience,
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(jwtKey)
+            ),
+            ClockSkew = TimeSpan.Zero
+        };
+    });
+
+builder.Services.AddAuthorization();
 var app = builder.Build();
 
 // Enable Swagger in development environment.
@@ -87,6 +131,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 

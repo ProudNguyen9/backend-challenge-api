@@ -72,6 +72,32 @@ public class SalesOrderRepository : ISalesOrderRepository
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
 
+    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken)
+    {
+        return _dbContext.SalesOrders
+            .AnyAsync(x => x.Id == id, cancellationToken);
+    }
+
+    public Task<SalesOrder?> GetByIdWithPaymentsAsync(Guid id, CancellationToken cancellationToken)
+    {
+        return _dbContext.SalesOrders
+            .Include(x => x.Payments)
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+    }
+
+    public Task<List<Payment>> GetPaymentsBySalesOrderIdAsync(Guid salesOrderId, CancellationToken cancellationToken)
+    {
+        return _dbContext.Payments
+            .Where(x => x.SalesOrderId == salesOrderId)
+            .OrderByDescending(x => x.PaidAt)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task AddPaymentAsync(Payment payment, CancellationToken cancellationToken)
+    {
+        await _dbContext.Payments.AddAsync(payment, cancellationToken);
+    }
+
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         return _dbContext.SaveChangesAsync(cancellationToken);

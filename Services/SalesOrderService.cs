@@ -1,6 +1,7 @@
 using AutoMapper;
 using BackendChallenge.Api.Data;
 using BackendChallenge.Api.Exceptions;
+using BackendChallenge.Api.Models.Dtos.Payments;
 using BackendChallenge.Api.Models.Dtos.SalesOrders;
 using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Repositories.Interfaces;
@@ -16,18 +17,21 @@ public class SalesOrderService : ISalesOrderService
     private readonly IMapper _mapper;
     private readonly IValidator<CreateSalesOrderRequest> _validator;
     private readonly AppDbContext _dbContext;
+    private readonly IValidator<CreateSalesOrderPaymentRequest> _paymentValidator;
     public SalesOrderService(
         ISalesOrderRepository salesOrderRepository,
         IInventoryRepository inventoryRepository,
         IMapper mapper,
         AppDbContext dbContext,
+         IValidator<CreateSalesOrderPaymentRequest> paymentValidator,
         IValidator<CreateSalesOrderRequest> validator)
     {
         _salesOrderRepository = salesOrderRepository;
         _inventoryRepository = inventoryRepository;
         _mapper = mapper;
         _validator = validator;
-        _dbContext = _dbContext;
+        _dbContext = dbContext;
+        _paymentValidator = paymentValidator;
     }
 
     public async Task<SalesOrderResponse> CreateAsync(
@@ -251,6 +255,125 @@ public class SalesOrderService : ISalesOrderService
         await _salesOrderRepository.SaveChangesAsync(cancellationToken);
 
         return _mapper.Map<SalesOrderResponse>(order);
+    }
+    public async Task<SalesOrderPaymentResponse> CreatePaymentAsync(
+        Guid salesOrderId,
+        Guid userId,
+        CreateSalesOrderPaymentRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _paymentValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            var order = await _salesOrderRepository.GetByIdWithPaymentsAsync(
+                salesOrderId,
+                cancellationToken);
+
+            if (order is null)
+            {
+                throw new AppException("Sales order not found.", StatusCodes.Status404NotFound);
+            }
+
+            var paidAmount = order.Payments.Sum(x => x.Amount);
+            var newPaidAmount = paidAmount + request.Amount;
+
+            if (newPaidAmount > order.TotalAmount)
+            {
+                throw new AppException(
+                    "Total paid amount cannot exceed sales order total amount.",
+                    StatusCodes.Status400BadRequest);
+            }
+
+            var payment = new Payment
+            {
+                SalesOrderId = order.Id,
+                PurchaseOrderId = null,
+                CreatedBy = userId,
+                Amount = request.Amount,
+                PaymentMethod = request.PaymentMethod.Trim(),
+                ReferenceNumber = string.IsNullOrWhiteSpace(request.ReferenceNumber)
+                    ? null
+                    : request.ReferenceNumber.Trim(),
+                Note = string.IsNullOrWhiteSpace(request.Note)
+                    ? null
+                    : request.Note.Trim(),
+                PaidAt = DateTimeOffset.UtcNow,
+                CreatedAt = DateTimeOffset.UtcNow
+            };
+
+            await _salesOrderRepository.AddPaymentAsync(payment, cancellationToken);
+
+            order.PaymentStatus = CalculatePaymentStatus(newPaidAmount, order.TotalAmount);
+            order.UpdatedAt = DateTimeOffset.UtcNow;
+
+            await _salesOrderRepository.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return new SalesOrderPaymentResponse
+            {
+                Id = payment.Id,
+                SalesOrderId = order.Id,
+                Amount = payment.Amount,
+                PaymentMethod = payment.PaymentMethod,
+                ReferenceNumber = payment.ReferenceNumber,
+                Note = payment.Note,
+                PaidAt = payment.PaidAt,
+                CreatedAt = payment.CreatedAt
+            };
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+    public async Task<List<SalesOrderPaymentResponse>> GetPaymentsAsync(
+        Guid salesOrderId,
+        CancellationToken cancellationToken = default)
+    {
+        var orderExists = await _salesOrderRepository.ExistsAsync(
+            salesOrderId,
+            cancellationToken);
+
+        if (!orderExists)
+        {
+            throw new AppException("Sales order not found.", StatusCodes.Status404NotFound);
+        }
+
+        var payments = await _salesOrderRepository.GetPaymentsBySalesOrderIdAsync(
+            salesOrderId,
+            cancellationToken);
+
+        return payments
+            .Select(x => new SalesOrderPaymentResponse
+            {
+                Id = x.Id,
+                SalesOrderId = x.SalesOrderId!.Value,
+                Amount = x.Amount,
+                PaymentMethod = x.PaymentMethod,
+                ReferenceNumber = x.ReferenceNumber,
+                Note = x.Note,
+                PaidAt = x.PaidAt,
+                CreatedAt = x.CreatedAt
+            })
+            .ToList();
+    }
+    private static string CalculatePaymentStatus(decimal paidAmount, decimal totalAmount)
+    {
+        if (paidAmount <= 0)
+        {
+            return "UNPAID";
+        }
+
+        if (paidAmount < totalAmount)
+        {
+            return "PARTIAL";
+        }
+
+        return "PAID";
     }
 
     private static string GenerateOrderNumber()

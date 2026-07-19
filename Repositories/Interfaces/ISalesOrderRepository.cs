@@ -12,5 +12,9 @@ public interface ISalesOrderRepository
     Task AddAsync(SalesOrder salesOrder, CancellationToken cancellationToken);
     Task<List<SalesOrder>> GetAllAsync(CancellationToken cancellationToken);
     Task<SalesOrder?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken);
+    Task<SalesOrder?> GetByIdWithPaymentsAsync(Guid id, CancellationToken cancellationToken);
+    Task<List<Payment>> GetPaymentsBySalesOrderIdAsync(Guid salesOrderId, CancellationToken cancellationToken);
+    Task AddPaymentAsync(Payment payment, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

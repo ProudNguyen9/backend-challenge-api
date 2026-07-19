@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using BackendChallenge.Api.Models.Dtos.Payments;
 using BackendChallenge.Api.Models.Dtos.SalesOrders;
 using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Services.Interfaces;
@@ -118,5 +119,50 @@ public class SalesOrdersController : ControllerBase
             result,
             "Sales order cancelled successfully."));
     }
-    
+
+    [HttpPost("{id:guid}/payments")]
+    [Authorize]
+    [ProducesResponseType(typeof(ApiResponse<SalesOrderPaymentResponse>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CreatePaymentAsync(
+        Guid id,
+        [FromBody] CreateSalesOrderPaymentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!Guid.TryParse(userIdValue, out var userId))
+        {
+            return Unauthorized(ApiResponse<object>.ErrorResponse("Invalid token."));
+        }
+
+        var result = await _salesOrderService.CreatePaymentAsync(
+            id,
+            userId,
+            request,
+            cancellationToken);
+
+        return Created(
+            string.Empty,
+            ApiResponse<SalesOrderPaymentResponse>.SuccessResponse(
+                result,
+                "Sales order payment created successfully."));
+    }
+
+    [HttpGet("{id:guid}/payments")]
+    [ProducesResponseType(typeof(ApiResponse<List<SalesOrderPaymentResponse>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPaymentsAsync(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var result = await _salesOrderService.GetPaymentsAsync(id, cancellationToken);
+
+        return Ok(ApiResponse<List<SalesOrderPaymentResponse>>.SuccessResponse(
+            result,
+            "Sales order payments retrieved successfully."));
+    }
+
 }

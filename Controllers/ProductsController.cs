@@ -36,16 +36,19 @@ public class ProductsController : ControllerBase
             response);
     }
 
-    [HttpGet]
-    [ProducesResponseType(typeof(ApiResponse<List<ProductResponse>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAllAsync(CancellationToken cancellationToken)
-    {
-        var products = await _productService.GetAllAsync(cancellationToken);
+   [HttpGet]
+[ProducesResponseType(typeof(ApiResponse<PagedResponse<ProductResponse>>), StatusCodes.Status200OK)]
+public async Task<IActionResult> GetAllAsync(
+    [FromQuery] ProductQueryRequest request,
+    CancellationToken cancellationToken)
+{
+    var result = await _productService.GetAllAsync(request, cancellationToken);
 
-        return Ok(ApiResponse<List<ProductResponse>>.SuccessResponse(
-            products,
-            "Products retrieved successfully."));
-    }
+    return Ok(ApiResponse<PagedResponse<ProductResponse>>.SuccessResponse(
+        result,
+        "Products retrieved successfully."));
+}
+
 
     [HttpGet("{id}", Name = "GetProductById")]
     [ProducesResponseType(typeof(ApiResponse<ProductResponse>), StatusCodes.Status200OK)]

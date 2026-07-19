@@ -2,6 +2,7 @@ using AutoMapper;
 using BackendChallenge.Api.Exceptions;
 using BackendChallenge.Api.Models.Dtos.Products;
 using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
 using FluentValidation;
@@ -47,12 +48,33 @@ public class ProductService : IProductService
         return _mapper.Map<ProductResponse>(createdProduct);
     }
 
-    public async Task<List<ProductResponse>> GetAllAsync(
+    public async Task<PagedResponse<ProductResponse>> GetAllAsync(
+        ProductQueryRequest request,
         CancellationToken cancellationToken = default)
     {
-        var products = await _productRepository.GetAllAsync(cancellationToken);
+        var page = request.Page < 1 ? 1 : request.Page;
+        var limit = request.Limit < 1 ? 10 : request.Limit;
 
-        return _mapper.Map<List<ProductResponse>>(products);
+        var (products, totalItems) = await _productRepository.GetPagedAsync(
+            request.Search,
+            request.CategoryId,
+            page,
+            limit,
+            cancellationToken);
+
+        var items = _mapper.Map<List<ProductResponse>>(products);
+        var totalPages = (int)Math.Ceiling(totalItems / (double)limit);
+
+        return new PagedResponse<ProductResponse>
+        {
+            Items = items,
+            Page = page,
+            Limit = limit,
+            TotalItems = totalItems,
+            TotalPages = totalPages,
+            HasNextPage = page < totalPages,
+            HasPreviousPage = page > 1
+        };
     }
 
     public async Task<ProductResponse?> GetByIdAsync(

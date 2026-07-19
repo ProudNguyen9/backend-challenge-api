@@ -1,4 +1,5 @@
 using BackendChallenge.Api.Models.Dtos.Products;
+using BackendChallenge.Api.Models.Responses;
 
 namespace BackendChallenge.Api.Services.Interfaces;
 
@@ -8,7 +9,8 @@ public interface IProductService
         CreateProductRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<List<ProductResponse>> GetAllAsync(
+    Task<PagedResponse<ProductResponse>> GetAllAsync(
+        ProductQueryRequest request,
         CancellationToken cancellationToken = default);
 
     Task<ProductResponse?> GetByIdAsync(

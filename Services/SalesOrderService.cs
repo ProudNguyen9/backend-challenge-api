@@ -215,6 +215,8 @@ public class SalesOrderService : ISalesOrderService
             order.UpdatedAt = DateTimeOffset.UtcNow;
 
             await _salesOrderRepository.SaveChangesAsync(cancellationToken);
+        // test transaction 
+           // throw new Exception("Demo rollback");
             await transaction.CommitAsync(cancellationToken);
 
             return _mapper.Map<SalesOrderResponse>(order);

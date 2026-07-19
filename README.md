@@ -101,3 +101,84 @@ Example branch:
 ```
 feat/challenge_00_project_setup
 ```
+
+## Transaction Flow
+
+Challenge 8 uses EF Core transaction to keep sales order, inventory, and payment data consistent.
+
+### 1. Confirm Sales Order
+
+Endpoint:
+
+```http
+POST /api/sales-orders/{id}/confirm
+```
+
+Flow:
+
+1. Load sales order by `id`.
+2. Validate order status and stock availability.
+3. Deduct inventory for each item.
+4. Create stock transaction logs.
+5. Update sales order status to `CONFIRMED`.
+6. Save changes inside one EF Core transaction.
+7. Commit if everything succeeds.
+8. Roll back all changes if any step fails.
+
+Rollback behavior:
+
+- If an error happens after inventory is updated but before commit, EF Core rolls back the entire transaction.
+- Inventory quantity stays unchanged.
+- No stock transaction is persisted.
+- Sales order status remains unchanged.
+
+### 2. Create Payment
+
+Endpoint:
+
+```http
+POST /api/sales-orders/{id}/payments
+```
+
+Flow:
+
+1. Load the sales order and existing payments.
+2. Validate payment amount is greater than 0.
+3. Ensure total paid amount does not exceed `TotalAmount`.
+4. Insert a new payment record.
+5. Update sales order payment status:
+   - `UNPAID`
+   - `PARTIAL`
+   - `PAID`
+6. Save changes inside one EF Core transaction.
+7. Commit if everything succeeds.
+8. Roll back if any step fails.
+
+### 3. Demo Rollback Case
+
+To demonstrate rollback, temporarily throw an exception after inventory or payment has been changed but before `CommitAsync()`.
+
+Example:
+
+```csharp
+throw new Exception("Demo rollback");
+```
+
+Expected result:
+
+- Database changes are not saved.
+- Inventory is not deducted.
+- Payment is not inserted.
+- Order/payment status is not updated.
+
+### 4. Why Transaction Is Needed
+
+Without transaction, one step could succeed while a later step fails, leaving the database in an inconsistent state.
+
+Example risk:
+
+- Inventory deducted successfully.
+- Payment inserted successfully.
+- Order status update fails.
+
+With transaction, all steps are committed together or rolled back together.

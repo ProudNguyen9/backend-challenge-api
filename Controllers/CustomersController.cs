@@ -62,13 +62,15 @@ public class CustomersController : ControllerBase
             ApiResponse<CustomerResponse>.SuccessResponse(customer));
     }
     [HttpGet]
-    [ProducesResponseType(typeof(ApiResponse<List<CustomerResponse>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAllAsync(CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(ApiResponse<PagedResponse<CustomerResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAllAsync(
+        [FromQuery] CustomerQueryRequest request,
+        CancellationToken cancellationToken)
     {
-        var customers = await _customerService.GetAllAsync(cancellationToken);
+        var customers = await _customerService.GetAllAsync(request, cancellationToken);
 
         return Ok(
-            ApiResponse<List<CustomerResponse>>.SuccessResponse(
+            ApiResponse<PagedResponse<CustomerResponse>>.SuccessResponse(
                 customers,
                 "Customers retrieved successfully."));
     }

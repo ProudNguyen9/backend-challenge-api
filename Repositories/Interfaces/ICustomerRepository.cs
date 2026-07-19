@@ -21,6 +21,11 @@ public interface ICustomerRepository
         CancellationToken cancellationToken = default);
     Task<Customer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<List<Customer>?> GetAllAsync(CancellationToken cancellationToken = default);
+    Task<(List<Customer> Items, int TotalItems)> GetPagedAsync(
+        string? search,
+        int page,
+        int limit,
+        CancellationToken cancellationToken = default);
     Task UpdateAsync(Customer customer, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(Customer customer, CancellationToken cancellationToken = default);

@@ -1,6 +1,7 @@
 using BackendChallenge.Api.Models.Dtos.Customers;
 using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Exceptions;
+using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
 using AutoMapper;
@@ -102,16 +103,44 @@ public class CustomerService : ICustomerService
 
         return _mapper.Map<CustomerResponse>(customer);
     }
-    public async Task<List<CustomerResponse>?> GetAllAsync(CancellationToken cancellationToken = default)
+    public async Task<PagedResponse<CustomerResponse>> GetAllAsync(CustomerQueryRequest request, CancellationToken cancellationToken = default)
     {
-        var customers = await _customerRepository.GetAllAsync(cancellationToken);
+        var page = request.Page < 1 ? 1 : request.Page;
+        var limit = request.Limit < 1 ? 10 : request.Limit;
 
-        if (customers is null || !customers.Any())
+        var (customers, totalItems) = await _customerRepository.GetPagedAsync(
+            request.Search,
+            page,
+            limit,
+            cancellationToken);
+
+        var items = _mapper.Map<List<CustomerResponse>>(customers);
+        var totalPages = (int)Math.Ceiling(totalItems / (double)limit);
+
+        if (items.Count == 0)
         {
-            return new List<CustomerResponse>();
+            return new PagedResponse<CustomerResponse>
+            {
+                Items = [],
+                Page = page,
+                Limit = limit,
+                TotalItems = totalItems,
+                TotalPages = totalPages,
+                HasNextPage = false,
+                HasPreviousPage = page > 1
+            };
         }
 
-        return _mapper.Map<List<CustomerResponse>>(customers);
+        return new PagedResponse<CustomerResponse>
+        {
+            Items = items,
+            Page = page,
+            Limit = limit,
+            TotalItems = totalItems,
+            TotalPages = totalPages,
+            HasNextPage = page < totalPages,
+            HasPreviousPage = page > 1
+        };
     }
     public async Task<CustomerResponse?> UpdateAsync(Guid id, UpdateCustomerRequest request, CancellationToken cancellationToken = default)
     {

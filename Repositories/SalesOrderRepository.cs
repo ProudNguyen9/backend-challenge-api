@@ -72,6 +72,47 @@ public class SalesOrderRepository : ISalesOrderRepository
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
 
+    public async Task<(List<SalesOrder> Items, int TotalItems)> GetPagedAsync(
+        string? status,
+        DateTimeOffset? fromDate,
+        DateTimeOffset? toDate,
+        int page,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var query = _dbContext.SalesOrders
+            .Include(x => x.Customer)
+            .Include(x => x.Items)
+                .ThenInclude(x => x.Product)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalizedStatus = status.Trim().ToUpperInvariant();
+            query = query.Where(x => x.Status.ToUpper() == normalizedStatus);
+        }
+
+        if (fromDate.HasValue)
+        {
+            query = query.Where(x => x.OrderDate >= fromDate.Value);
+        }
+
+        if (toDate.HasValue)
+        {
+            query = query.Where(x => x.OrderDate <= toDate.Value);
+        }
+
+        var totalItems = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .OrderByDescending(x => x.CreatedAt)
+            .Skip((page - 1) * limit)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalItems);
+    }
+
     public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken)
     {
         return _dbContext.SalesOrders

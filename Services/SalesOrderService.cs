@@ -4,9 +4,11 @@ using BackendChallenge.Api.Exceptions;
 using BackendChallenge.Api.Models.Dtos.Payments;
 using BackendChallenge.Api.Models.Dtos.SalesOrders;
 using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 
 namespace BackendChallenge.Api.Services;
 
@@ -113,12 +115,34 @@ public class SalesOrderService : ISalesOrderService
         return _mapper.Map<SalesOrderResponse>(createdOrder!);
     }
 
-    public async Task<List<SalesOrderResponse>> GetAllAsync(
+    public async Task<PagedResponse<SalesOrderResponse>> GetAllAsync(
+        SalesOrderQueryRequest request,
         CancellationToken cancellationToken = default)
     {
-        var orders = await _salesOrderRepository.GetAllAsync(cancellationToken);
+        var page = request.Page < 1 ? 1 : request.Page;
+        var limit = request.Limit < 1 ? 10 : request.Limit;
 
-        return _mapper.Map<List<SalesOrderResponse>>(orders);
+        var (orders, totalItems) = await _salesOrderRepository.GetPagedAsync(
+            request.Status,
+            request.FromDate,
+            request.ToDate,
+            page,
+            limit,
+            cancellationToken);
+
+        var items = _mapper.Map<List<SalesOrderResponse>>(orders);
+        var totalPages = (int)Math.Ceiling(totalItems / (double)limit);
+
+        return new PagedResponse<SalesOrderResponse>
+        {
+            Items = items,
+            Page = page,
+            Limit = limit,
+            TotalItems = totalItems,
+            TotalPages = totalPages,
+            HasNextPage = page < totalPages,
+            HasPreviousPage = page > 1
+        };
     }
 
     public async Task<SalesOrderResponse?> GetByIdAsync(
@@ -215,8 +239,8 @@ public class SalesOrderService : ISalesOrderService
             order.UpdatedAt = DateTimeOffset.UtcNow;
 
             await _salesOrderRepository.SaveChangesAsync(cancellationToken);
-        // test transaction 
-           // throw new Exception("Demo rollback");
+            // test transaction 
+            // throw new Exception("Demo rollback");
             await transaction.CommitAsync(cancellationToken);
 
             return _mapper.Map<SalesOrderResponse>(order);

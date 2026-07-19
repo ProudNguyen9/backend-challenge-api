@@ -8,5 +8,12 @@ public interface IPurchaseOrderRepository
     Task AddAsync(PurchaseOrder purchaseOrder, CancellationToken cancellationToken);
     Task<List<PurchaseOrder>> GetAllAsync(CancellationToken cancellationToken);
     Task<PurchaseOrder?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<(List<PurchaseOrder> Items, int TotalItems)> GetPagedAsync(
+        string? status,
+        DateTimeOffset? fromDate,
+        DateTimeOffset? toDate,
+        int page,
+        int limit,
+        CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

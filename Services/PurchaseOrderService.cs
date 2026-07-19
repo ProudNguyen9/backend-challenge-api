@@ -2,9 +2,11 @@ using AutoMapper;
 using BackendChallenge.Api.Exceptions;
 using BackendChallenge.Api.Models.Dtos.PurchaseOrders;
 using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 
 namespace BackendChallenge.Api.Services;
 
@@ -81,12 +83,34 @@ public class PurchaseOrderService : IPurchaseOrderService
         return _mapper.Map<PurchaseOrderResponse>(createdOrder!);
     }
 
-    public async Task<List<PurchaseOrderResponse>> GetAllAsync(
+    public async Task<PagedResponse<PurchaseOrderResponse>> GetAllAsync(
+        PurchaseOrderQueryRequest request,
         CancellationToken cancellationToken = default)
     {
-        var orders = await _purchaseOrderRepository.GetAllAsync(cancellationToken);
+        var page = request.Page < 1 ? 1 : request.Page;
+        var limit = request.Limit < 1 ? 10 : request.Limit;
 
-        return _mapper.Map<List<PurchaseOrderResponse>>(orders);
+        var (orders, totalItems) = await _purchaseOrderRepository.GetPagedAsync(
+            request.Status,
+            request.FromDate,
+            request.ToDate,
+            page,
+            limit,
+            cancellationToken);
+
+        var items = _mapper.Map<List<PurchaseOrderResponse>>(orders);
+        var totalPages = (int)Math.Ceiling(totalItems / (double)limit);
+
+        return new PagedResponse<PurchaseOrderResponse>
+        {
+            Items = items,
+            Page = page,
+            Limit = limit,
+            TotalItems = totalItems,
+            TotalPages = totalPages,
+            HasNextPage = page < totalPages,
+            HasPreviousPage = page > 1
+        };
     }
 
     public async Task<PurchaseOrderResponse?> GetByIdAsync(

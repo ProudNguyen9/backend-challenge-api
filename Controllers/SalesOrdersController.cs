@@ -49,12 +49,14 @@ public class SalesOrdersController : ControllerBase
     }
 
     [HttpGet]
-    [ProducesResponseType(typeof(ApiResponse<List<SalesOrderResponse>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAllAsync(CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(ApiResponse<PagedResponse<SalesOrderResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAllAsync(
+        [FromQuery] SalesOrderQueryRequest request,
+        CancellationToken cancellationToken)
     {
-        var result = await _salesOrderService.GetAllAsync(cancellationToken);
+        var result = await _salesOrderService.GetAllAsync(request, cancellationToken);
 
-        return Ok(ApiResponse<List<SalesOrderResponse>>.SuccessResponse(
+        return Ok(ApiResponse<PagedResponse<SalesOrderResponse>>.SuccessResponse(
             result,
             "Sales orders retrieved successfully."));
     }

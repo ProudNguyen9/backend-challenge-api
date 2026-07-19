@@ -1,5 +1,6 @@
 using BackendChallenge.Api.Models.Dtos.Payments;
 using BackendChallenge.Api.Models.Dtos.SalesOrders;
+using BackendChallenge.Api.Models.Responses;
 
 namespace BackendChallenge.Api.Services.Interfaces;
 
@@ -9,7 +10,8 @@ public interface ISalesOrderService
     Task<SalesOrderResponse> CreateAsync(Guid userId, CreateSalesOrderRequest request,
             CancellationToken cancellationToken = default);
 
-    Task<List<SalesOrderResponse>> GetAllAsync(
+    Task<PagedResponse<SalesOrderResponse>> GetAllAsync(
+        SalesOrderQueryRequest request,
         CancellationToken cancellationToken = default);
 
     Task<SalesOrderResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);

@@ -48,12 +48,14 @@ public class PurchaseOrdersController : ControllerBase
     }
 
     [HttpGet]
-    [ProducesResponseType(typeof(ApiResponse<List<PurchaseOrderResponse>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAllAsync(CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(ApiResponse<PagedResponse<PurchaseOrderResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAllAsync(
+        [FromQuery] PurchaseOrderQueryRequest request,
+        CancellationToken cancellationToken)
     {
-        var result = await _purchaseOrderService.GetAllAsync(cancellationToken);
+        var result = await _purchaseOrderService.GetAllAsync(request, cancellationToken);
 
-        return Ok(ApiResponse<List<PurchaseOrderResponse>>.SuccessResponse(
+        return Ok(ApiResponse<PagedResponse<PurchaseOrderResponse>>.SuccessResponse(
             result,
             "Purchase orders retrieved successfully."));
     }

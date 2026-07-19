@@ -76,6 +76,42 @@ public class ProductRepository : IProductRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<(List<Product> Items, int TotalItems)> GetPagedAsync(
+        string? search,
+        Guid? categoryId,
+        int page,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.Products
+            .Include(x => x.Category)
+            .Include(x => x.Unit)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var normalizedSearch = search.Trim();
+            query = query.Where(x =>
+                x.Name.Contains(normalizedSearch) ||
+                x.Sku.Contains(normalizedSearch));
+        }
+
+        if (categoryId.HasValue)
+        {
+            query = query.Where(x => x.CategoryId == categoryId.Value);
+        }
+
+        var totalItems = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .OrderByDescending(x => x.CreatedAt)
+            .Skip((page - 1) * limit)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalItems);
+    }
+
     public async Task UpdateAsync(
         Product product,
         CancellationToken cancellationToken = default)

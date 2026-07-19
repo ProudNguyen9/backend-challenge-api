@@ -27,6 +27,13 @@ public interface IProductRepository
     Task<List<Product>> GetAllAsync(
         CancellationToken cancellationToken = default);
 
+    Task<(List<Product> Items, int TotalItems)> GetPagedAsync(
+        string? search,
+        Guid? categoryId,
+        int page,
+        int limit,
+        CancellationToken cancellationToken = default);
+
     Task UpdateAsync(
         Product product,
         CancellationToken cancellationToken = default);

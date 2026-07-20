@@ -1,4 +1,4 @@
-namespace BackendChallenge.Api.Models.DTOs.Roles;
+namespace BackendChallenge.Api.Models.Dtos.Roles;
 
 public class RoleResponse
 {

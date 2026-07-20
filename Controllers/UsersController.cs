@@ -1,4 +1,4 @@
-using BackendChallenge.Api.Models.DTOs.Auth;
+using BackendChallenge.Api.Models.Dtos.Auth;
 using BackendChallenge.Api.Models.Dtos.Roles;
 using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Services.Interfaces;

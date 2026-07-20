@@ -1,4 +1,5 @@
-using BackendChallenge.Api.Models.DTOs.Auth;
+
+using BackendChallenge.Api.Models.Dtos.Auth;
 
 namespace BackendChallenge.Api.Services.Auth;
 

@@ -1,4 +1,5 @@
-using BackendChallenge.Api.Models.DTOs.Auth;
+using BackendChallenge.Api.Models.Dtos.Auth;
+
 using FluentValidation;
 
 namespace BackendChallenge.Api.Validators.Auth;

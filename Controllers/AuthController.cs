@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using BackendChallenge.Api.Models.DTOs.Auth;
+using BackendChallenge.Api.Models.Dtos.Auth;
 using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Services.Auth;
 using BackendChallenge.Api.Services.Interfaces;

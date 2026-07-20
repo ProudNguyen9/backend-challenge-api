@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using Microsoft.IdentityModel.Tokens;
 using BackendChallenge.Api.Models.Dtos.Inventory;
-using BackendChallenge.Api.Models.DTOs.Auth;
+using BackendChallenge.Api.Models.Dtos.Auth;
 using BackendChallenge.Api.Validators.Inventory;
 using Microsoft.AspNetCore.Identity;
 using BackendChallenge.Api.Models.Entities;

@@ -1,20 +1,28 @@
+using AutoMapper;
 using BackendChallenge.Api.Exceptions;
-using BackendChallenge.Api.Models.DTOs.Auth;
-using BackendChallenge.Api.Models.Dtos.Roles;
 using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
-using BackendChallenge.Api.Models.DTOs.Roles;
+using FluentValidation;
+using BackendChallenge.Api.Models.Dtos.Roles;
+using BackendChallenge.Api.Models.Dtos.Auth;
 
 namespace BackendChallenge.Api.Services;
 
 public class RoleService : IRoleService
 {
     private readonly IRoleRepository _roleRepository;
+    private readonly IMapper _mapper;
+    private readonly IValidator<AssignRoleRequest> _assignRoleValidator;
 
-    public RoleService(IRoleRepository roleRepository)
+    public RoleService(
+        IRoleRepository roleRepository,
+        IMapper mapper,
+        IValidator<AssignRoleRequest> assignRoleValidator)
     {
         _roleRepository = roleRepository;
+        _mapper = mapper;
+        _assignRoleValidator = assignRoleValidator;
     }
 
     public async Task<List<RoleResponse>> GetAllRoleAsync(
@@ -36,26 +44,11 @@ public class RoleService : IRoleService
         AssignRoleRequest request,
         CancellationToken cancellationToken = default)
     {
+        await _assignRoleValidator.ValidateAndThrowAsync(request, cancellationToken);
+
         var normalizedRoleName = request.RoleName.Trim().ToUpperInvariant();
 
-        var allowedRoles = new[]
-        {
-            "ADMIN",
-            "STAFF",
-            "ACCOUNTANT",
-            "MANAGER"
-        };
-
-        if (!allowedRoles.Contains(normalizedRoleName))
-        {
-            throw new AppException(
-                "Invalid role.",
-                StatusCodes.Status400BadRequest);
-        }
-
-        var user = await _roleRepository.GetUserWithRolesByIdAsync(
-            userId,
-            cancellationToken);
+        var user = await _roleRepository.GetUserWithRolesByIdAsync(userId, cancellationToken);
 
         if (user is null)
         {
@@ -64,9 +57,7 @@ public class RoleService : IRoleService
                 StatusCodes.Status404NotFound);
         }
 
-        var role = await _roleRepository.GetRoleByNameAsync(
-            normalizedRoleName,
-            cancellationToken);
+        var role = await _roleRepository.GetRoleByNameAsync(normalizedRoleName, cancellationToken);
 
         if (role is null)
         {
@@ -87,39 +78,20 @@ public class RoleService : IRoleService
                 StatusCodes.Status409Conflict);
         }
 
-        await _roleRepository.AddUserRoleAsync(
-            new UserRole
-            {
-                UserId = userId,
-                RoleId = role.Id,
-                AssignedAt = DateTimeOffset.UtcNow
-            },
-            cancellationToken);
-
-        await _roleRepository.SaveChangesAsync(cancellationToken);
-
-        user.UserRoles.Add(new UserRole
+        var userRole = new UserRole
         {
             UserId = userId,
             RoleId = role.Id,
             Role = role,
             User = user,
             AssignedAt = DateTimeOffset.UtcNow
-        });
-
-        return new UserProfileResponse
-        {
-            Id = user.Id,
-            Email = user.Email,
-            FullName = user.FullName,
-            Phone = user.Phone,
-            IsActive = user.IsActive,
-            CreatedAt = user.CreatedAt,
-            Roles = user.UserRoles
-                .Select(userRole => userRole.Role.Name)
-                .Where(roleName => !string.IsNullOrWhiteSpace(roleName))
-                .Distinct()
-                .ToList()
         };
+
+        await _roleRepository.AddUserRoleAsync(userRole, cancellationToken);
+        await _roleRepository.SaveChangesAsync(cancellationToken);
+
+        user.UserRoles.Add(userRole);
+
+        return _mapper.Map<UserProfileResponse>(user);
     }
 }

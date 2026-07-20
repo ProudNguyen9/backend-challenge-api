@@ -1,4 +1,4 @@
-namespace BackendChallenge.Api.Models.DTOs.Auth;
+namespace BackendChallenge.Api.Models.Dtos.Auth;
 
 public class RegisterRequest
 {

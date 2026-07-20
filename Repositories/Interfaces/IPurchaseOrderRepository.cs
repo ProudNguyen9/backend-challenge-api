@@ -6,7 +6,7 @@ public interface IPurchaseOrderRepository
 {
     Task<bool> SupplierExistsAsync(Guid supplierId, CancellationToken cancellationToken);
     Task AddAsync(PurchaseOrder purchaseOrder, CancellationToken cancellationToken);
-    Task<List<PurchaseOrder>> GetAllAsync(CancellationToken cancellationToken);
+    
     Task<PurchaseOrder?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
     Task<(List<PurchaseOrder> Items, int TotalItems)> GetPagedAsync(
         string? status,

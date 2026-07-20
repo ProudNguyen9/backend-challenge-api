@@ -1,6 +1,7 @@
 using BackendChallenge.Api.Models.Dtos.Inventory;
 using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Services.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BackendChallenge.Api.Controllers;
@@ -17,6 +18,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPost("import")]
+    [Authorize(Policy = "CanManageInventory")]
     [ProducesResponseType(typeof(ApiResponse<InventoryResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
@@ -32,6 +34,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPost("export")]
+    [Authorize(Policy = "CanManageInventory")]
     [ProducesResponseType(typeof(ApiResponse<InventoryResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
@@ -47,6 +50,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("products/{productId:guid}")]
+    [Authorize(Policy = "CanViewInventory")]
     [ProducesResponseType(typeof(ApiResponse<InventoryResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetByProductIdAsync(
@@ -64,6 +68,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("transactions")]
+    [Authorize(Policy = "CanViewInventory")]
     [ProducesResponseType(typeof(ApiResponse<List<StockTransactionResponse>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTransactionsAsync(CancellationToken cancellationToken)
     {

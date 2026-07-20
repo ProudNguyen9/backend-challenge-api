@@ -23,6 +23,7 @@ using BackendChallenge.Api.Services.Auth;
 using DotNetEnv;
 using BackendChallenge.Api.Models.Dtos.PurchaseOrders;
 using BackendChallenge.Api.Validators.PurchaseOrders;
+using System.Security.Claims;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -107,6 +108,8 @@ builder.Services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
 builder.Services.AddScoped<IPurchaseOrderRepository, PurchaseOrderRepository>();
 builder.Services.AddScoped<ISalesOrderRepository, SalesOrderRepository>();
 builder.Services.AddScoped<ISalesOrderService, SalesOrderService>();
+builder.Services.AddScoped<IRoleService, RoleService>();
+builder.Services.AddScoped<IRoleRepository, RoleRepository>();
 builder.Services.AddScoped<IValidator<InventoryImportRequest>, InventoryImportRequestValidator>();
 builder.Services.AddScoped<IValidator<InventoryExportRequest>, InventoryExportRequestValidator>();
 builder.Services.AddScoped<IValidator<CreatePurchaseOrderRequest>, CreatePurchaseOrderRequestValidator>();
@@ -144,11 +147,33 @@ builder.Services
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(jwtKey)
             ),
+            NameClaimType = ClaimTypes.Name,
+            RoleClaimType = ClaimTypes.Role,
+
             ClockSkew = TimeSpan.Zero
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy =>
+        policy.RequireRole("ADMIN"));
+
+    options.AddPolicy("CanApproveOrders", policy =>
+        policy.RequireRole("ADMIN", "MANAGER"));
+
+    options.AddPolicy("CanCreateSalesOrder", policy =>
+        policy.RequireRole("ADMIN", "STAFF"));
+
+    options.AddPolicy("CanManageInventory", policy =>
+        policy.RequireRole("ADMIN", "STAFF"));
+
+    options.AddPolicy("CanViewInventory", policy =>
+        policy.RequireRole("ADMIN", "STAFF"));
+
+    options.AddPolicy("CanViewAccounting", policy =>
+        policy.RequireRole("ADMIN", "ACCOUNTANT", "MANAGER"));
+});
 
 var app = builder.Build();
 

@@ -73,4 +73,5 @@ public class AuthController : ControllerBase
                 profile,
                 "Profile retrieved successfully."));
     }
+    
 }

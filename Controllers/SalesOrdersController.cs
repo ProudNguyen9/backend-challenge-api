@@ -20,7 +20,7 @@ public class SalesOrdersController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize]
+    [Authorize(Policy = "CanCreateSalesOrder")]
     [ProducesResponseType(typeof(ApiResponse<SalesOrderResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -79,7 +79,7 @@ public class SalesOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/confirm")]
-    [Authorize]
+    [Authorize(Policy = "CanApproveOrders")]
     [ProducesResponseType(typeof(ApiResponse<SalesOrderResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -106,7 +106,7 @@ public class SalesOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/cancel")]
-    [Authorize]
+    [Authorize(Policy = "CanApproveOrders")]
     [ProducesResponseType(typeof(ApiResponse<SalesOrderResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -123,7 +123,7 @@ public class SalesOrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/payments")]
-    [Authorize]
+    [Authorize(Policy = "CanViewAccounting")]
     [ProducesResponseType(typeof(ApiResponse<SalesOrderPaymentResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -154,6 +154,7 @@ public class SalesOrdersController : ControllerBase
     }
 
     [HttpGet("{id:guid}/payments")]
+    [Authorize(Policy = "CanViewAccounting")]
     [ProducesResponseType(typeof(ApiResponse<List<SalesOrderPaymentResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetPaymentsAsync(

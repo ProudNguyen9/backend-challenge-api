@@ -26,15 +26,7 @@ public class PurchaseOrderRepository : IPurchaseOrderRepository
             .AddAsync(purchaseOrder, cancellationToken);
     }
 
-    public Task<List<PurchaseOrder>> GetAllAsync(CancellationToken cancellationToken)
-    {
-        return _dbContext.PurchaseOrders
-            .Include(x => x.Supplier)
-            .Include(x => x.Items)
-                .ThenInclude(x => x.Product)
-            .OrderByDescending(x => x.CreatedAt)
-            .ToListAsync(cancellationToken);
-    }
+
 
     public Task<PurchaseOrder?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {

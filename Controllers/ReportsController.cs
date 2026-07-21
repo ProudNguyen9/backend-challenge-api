@@ -38,4 +38,22 @@ public class ReportsController : ControllerBase
                 result,
                 "Revenue report retrieved successfully."));
     }
+    [HttpGet("inventory-low-stock")]
+    [Authorize(Policy = "CanViewAccounting")]
+    [ProducesResponseType(typeof(ApiResponse<IEnumerable<LowStockProductResponse>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetLowStockReportAsync(
+        [FromQuery] decimal threshold = 10, 
+        CancellationToken cancellationToken = default)
+    {
+        
+        var result = await _reportService.GetLowStockReportAsync(threshold, cancellationToken);
+
+        return Ok(
+            ApiResponse<IEnumerable<LowStockProductResponse>>.SuccessResponse(
+                result,
+                "Low stock inventory report retrieved successfully."));
+        }
 }

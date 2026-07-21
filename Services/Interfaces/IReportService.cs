@@ -8,4 +8,7 @@ public interface IReportService
         DateTimeOffset? fromDate,
         DateTimeOffset? toDate,
         CancellationToken cancellationToken = default);
+        Task<IEnumerable<LowStockProductResponse>> GetLowStockReportAsync(
+        decimal threshold,
+        CancellationToken cancellationToken = default);
 }

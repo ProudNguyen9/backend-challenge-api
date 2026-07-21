@@ -1,3 +1,4 @@
+using BackendChallenge.Api.Exceptions;
 using BackendChallenge.Api.Models.Dtos.Reports;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
@@ -18,6 +19,13 @@ public class ReportService : IReportService
         DateTimeOffset? toDate,
         CancellationToken cancellationToken = default)
     {
+        if (fromDate > toDate )
+        {
+            throw new AppException(
+             "fromDate or toDate invalid ", StatusCodes.Status400BadRequest
+            );
+        }
+
         var orders = await _reportRepository.GetConfirmedSalesOrdersAsync(
             fromDate,
             toDate,

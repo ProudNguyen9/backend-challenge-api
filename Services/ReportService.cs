@@ -49,16 +49,10 @@ public class ReportService : IReportService
         };
     }
     public async Task<IEnumerable<LowStockProductResponse>> GetLowStockReportAsync(
-        decimal threshold,
         CancellationToken cancellationToken = default)
     {
 
-        if (threshold < 0)
-        {
-            throw new AppException("threshold invalid ", StatusCodes.Status400BadRequest);
-        }
         var lowStockInventories = await _inventoryRepository.GetLowStockInventoriesAsync(
-            threshold,
             cancellationToken);
 
         return lowStockInventories
@@ -69,8 +63,9 @@ public class ReportService : IReportService
                 ProductName = i.Product?.Name ?? "Unknown Product",
                 Sku = i.Product?.Sku ?? string.Empty,
                 CurrentStock = i.Quantity,
+                MinimumStock = i.Product?.MinimumStock ?? 0,
                 UpdatedAt = i.UpdatedAt,
-                Threshold = threshold
+                Threshold = i.Product?.MinimumStock ?? 0
             });
     }
     public async Task<byte[]> ExportSalesReportExcelAsync(
@@ -161,7 +156,7 @@ public class ReportService : IReportService
         worksheet.Cell("B5").Value = "Công ty ERP";
         worksheet.Cell("B6").Value = fromDate?.LocalDateTime.ToString("dd/MM/yyyy") ?? "All";
         worksheet.Cell("B7").Value = toDate?.LocalDateTime.ToString("dd/MM/yyyy") ?? "All";
-        worksheet.Cell("B8").Value = string.IsNullOrWhiteSpace(exportedBy)? "System" : exportedBy;
+        worksheet.Cell("B8").Value = string.IsNullOrWhiteSpace(exportedBy) ? "System" : exportedBy;
         const int dataStartRow = 12;
 
         var currentRow = dataStartRow;

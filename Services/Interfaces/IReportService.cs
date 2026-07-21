@@ -10,7 +10,6 @@ public interface IReportService
         CancellationToken cancellationToken = default);
 
     Task<IEnumerable<LowStockProductResponse>> GetLowStockReportAsync(
-        decimal threshold,
         CancellationToken cancellationToken = default);
 
     Task<byte[]> ExportSalesReportExcelAsync(

@@ -46,11 +46,10 @@ public class ReportsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetLowStockReportAsync(
-        [FromQuery] decimal threshold = 10,
         CancellationToken cancellationToken = default)
     {
 
-        var result = await _reportService.GetLowStockReportAsync(threshold, cancellationToken);
+        var result = await _reportService.GetLowStockReportAsync(cancellationToken);
 
         return Ok(
             ApiResponse<IEnumerable<LowStockProductResponse>>.SuccessResponse(

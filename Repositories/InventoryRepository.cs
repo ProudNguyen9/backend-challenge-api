@@ -61,14 +61,14 @@ public class InventoryRepository : IInventoryRepository
 
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
-    
-     public async Task<List<Inventory>> GetLowStockInventoriesAsync(decimal threshold, CancellationToken cancellationToken)
+
+    public async Task<List<Inventory>> GetLowStockInventoriesAsync(CancellationToken cancellationToken)
     {
         return await _dbContext.Inventory
-            .Include(i => i.Product) 
-            .Where(i => i.Quantity <= threshold) 
+            .Include(i => i.Product)
+            .Where(i => i.Product != null && i.Quantity <= i.Product.MinimumStock)
             .ToListAsync(cancellationToken);
     }
 
-  
+
 }

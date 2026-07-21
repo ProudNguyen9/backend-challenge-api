@@ -37,4 +37,37 @@ public class ReportRepository : IReportRepository
             .OrderByDescending(order => order.OrderDate)
             .ToListAsync(cancellationToken);
     }
+    public Task<List<SalesOrder>> GetSalesOrdersForExportAsync(
+    DateTimeOffset? fromDate,
+    DateTimeOffset? toDate,
+    CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.SalesOrders
+            .AsNoTracking()
+            .Include(order => order.Customer)
+            .Include(order => order.Creator)
+            .Include(order => order.Items)
+                .ThenInclude(item => item.Product)
+                    .ThenInclude(product => product.Category)
+            .Include(order => order.Items)
+                .ThenInclude(item => item.Product)
+                    .ThenInclude(product => product.Unit)
+            .Where(order => order.Status == "CONFIRMED");
+
+        if (fromDate.HasValue)
+        {
+            query = query.Where(order => order.OrderDate >= fromDate.Value);
+        }
+
+        if (toDate.HasValue)
+        {
+            query = query.Where(order => order.OrderDate <= toDate.Value);
+        }
+
+        return query
+            .OrderBy(order => order.OrderDate)
+            .ThenBy(order => order.OrderNumber)
+            .ToListAsync(cancellationToken);
+    }
+
 }

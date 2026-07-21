@@ -8,4 +8,8 @@ public interface IReportRepository
         DateTimeOffset? fromDate,
         DateTimeOffset? toDate,
         CancellationToken cancellationToken = default);
+        Task<List<SalesOrder>> GetSalesOrdersForExportAsync(
+        DateTimeOffset? fromDate,
+        DateTimeOffset? toDate,
+        CancellationToken cancellationToken = default);
 }

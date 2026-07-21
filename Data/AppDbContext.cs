@@ -39,6 +39,8 @@ public class AppDbContext : DbContext
     public DbSet<Payment> Payments => Set<Payment>();
 
     public DbSet<StockTransaction> StockTransactions => Set<StockTransaction>();
+    public DbSet<DailySummary> DailySummaries => Set<DailySummary>();
+
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -314,6 +316,24 @@ public class AppDbContext : DbContext
                 .HasForeignKey(x => x.CreatedBy)
                 .OnDelete(DeleteBehavior.Restrict);
         });
+        
+        // DailySummary
+        modelBuilder.Entity<DailySummary>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+
+            entity.HasIndex(x => x.SummaryDate).IsUnique();
+
+            entity.Property(x => x.TotalRevenue).HasPrecision(18, 2);
+
+            entity.Property(x => x.Status)
+                .HasMaxLength(30)
+                .IsRequired();
+
+            entity.Property(x => x.ErrorMessage)
+                .HasMaxLength(1000);
+        });
+
     }
 
 }

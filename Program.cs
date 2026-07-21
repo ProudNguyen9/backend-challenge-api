@@ -24,6 +24,7 @@ using DotNetEnv;
 using BackendChallenge.Api.Models.Dtos.PurchaseOrders;
 using BackendChallenge.Api.Validators.PurchaseOrders;
 using System.Security.Claims;
+using BackendChallenge.Api.BackgroundJobs;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -114,6 +115,7 @@ builder.Services.AddScoped<IReportRepository, ReportRepository>();
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IDailySummaryRepository, DailySummaryRepository>();
 builder.Services.AddScoped<IDailySummaryService, DailySummaryService>();
+builder.Services.AddHostedService<DailySummaryBackgroundJob>();
 builder.Services.AddScoped<IValidator<InventoryImportRequest>, InventoryImportRequestValidator>();
 builder.Services.AddScoped<IValidator<InventoryExportRequest>, InventoryExportRequestValidator>();
 builder.Services.AddScoped<IValidator<CreatePurchaseOrderRequest>, CreatePurchaseOrderRequestValidator>();

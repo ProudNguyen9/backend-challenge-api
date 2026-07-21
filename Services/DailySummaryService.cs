@@ -54,7 +54,8 @@ public class DailySummaryService : IDailySummaryService
             var totalRevenue = salesOrders.Sum(order => order.TotalAmount);
             var paidOrders = salesOrders.Count(order => order.PaymentStatus == "PAID");
             var unpaidOrders = salesOrders.Count(order => order.PaymentStatus == "UNPAID");
-            var partiallyPaidOrders = salesOrders.Count(order => order.PaymentStatus == "PARTIALLY_PAID");
+            var partiallyPaidOrders = salesOrders.Count(order => order.PaymentStatus == "PARTIAL");
+
 
             var dailySummary = new DailySummary
             {

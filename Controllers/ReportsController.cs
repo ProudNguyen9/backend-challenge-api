@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using BackendChallenge.Api.Models.Dtos.Reports;
 using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Services.Interfaces;
@@ -45,15 +46,55 @@ public class ReportsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetLowStockReportAsync(
-        [FromQuery] decimal threshold = 10, 
+        [FromQuery] decimal threshold = 10,
         CancellationToken cancellationToken = default)
     {
-        
+
         var result = await _reportService.GetLowStockReportAsync(threshold, cancellationToken);
 
         return Ok(
             ApiResponse<IEnumerable<LowStockProductResponse>>.SuccessResponse(
                 result,
                 "Low stock inventory report retrieved successfully."));
-        }
+    }
+    [HttpGet("sales/export")]
+    [Authorize(Policy = "CanViewAccounting")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status500InternalServerError)]
+    public async Task<IActionResult> ExportSalesReportAsync(
+     [FromQuery] DateTimeOffset? fromDate,
+     [FromQuery] DateTimeOffset? toDate,
+     CancellationToken cancellationToken)
+    {
+        var exportedBy = User.FindFirstValue(ClaimTypes.Name)
+            ?? User.FindFirstValue(ClaimTypes.Email)
+            ?? "Unknown";
+
+        var fileBytes = await _reportService.ExportSalesReportExcelAsync(
+            fromDate,
+            toDate,
+            exportedBy,
+            cancellationToken);
+
+        var fileName = BuildSalesReportFileName(fromDate, toDate);
+
+        return File(
+            fileBytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            fileName);
+    }
+
+    private static string BuildSalesReportFileName(
+        DateTimeOffset? fromDate,
+        DateTimeOffset? toDate)
+    {
+        var from = fromDate?.ToString("yyyyMMdd") ?? "all";
+        var to = toDate?.ToString("yyyyMMdd") ?? "all";
+
+        return $"sales-report-{from}-{to}.xlsx";
+    }
+
 }

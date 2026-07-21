@@ -2,7 +2,7 @@ namespace BackendChallenge.Api.Models.Dtos.Reports;
 
 public class SalesExportReportRow
 {
-    public int No { get; set; }
+  
 
     public string OrderNumber { get; set; } = string.Empty;
 

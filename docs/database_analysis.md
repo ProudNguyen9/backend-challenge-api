@@ -217,7 +217,9 @@ Các trường chính:
 - `TotalAmount`: tổng tiền đơn mua.
 - `Note`: ghi chú.
 - `ConfirmedAt`, `CancelledAt`: thời điểm xác nhận/hủy.
-- `CreatedAt`, `UpdatedAt`: thời gian tạo/cập nhật.
+- `CreatedAt`, `CreatedBy`: thời gian và người tạo.
+- `UpdatedAt`, `UpdatedBy`: thời gian và người cập nhật.
+- `DeletedAt`, `DeletedBy`: thời gian và người xóa mềm.
 
 Quan hệ:
 
@@ -255,12 +257,14 @@ Các trường chính:
 - `CustomerId`: khóa ngoại đến `Customers`.
 - `CreatedBy`: khóa ngoại đến `Users`.
 - `Status`: trạng thái đơn bán, ví dụ `DRAFT`, `CONFIRMED`, `CANCELLED`.
-- `PaymentStatus`: trạng thái thanh toán, ví dụ `UNPAID`, `PARTIALLY_PAID`, `PAID`.
+- `PaymentStatus`: trạng thái thanh toán, ví dụ `UNPAID`, `PARTIAL`, `PAID`.
 - `OrderDate`: ngày tạo đơn.
 - `TotalAmount`: tổng tiền đơn bán.
 - `Note`: ghi chú.
 - `ConfirmedAt`, `CancelledAt`: thời điểm xác nhận/hủy.
-- `CreatedAt`, `UpdatedAt`: thời gian tạo/cập nhật.
+- `CreatedAt`, `CreatedBy`: thời gian và người tạo.
+- `UpdatedAt`, `UpdatedBy`: thời gian và người cập nhật.
+- `DeletedAt`, `DeletedBy`: thời gian và người xóa mềm.
 
 Quan hệ:
 
@@ -302,7 +306,9 @@ Các trường chính:
 - `ReferenceNumber`: mã tham chiếu giao dịch.
 - `Note`: ghi chú.
 - `PaidAt`: thời điểm thanh toán.
-- `CreatedAt`: thời điểm tạo bản ghi.
+- `CreatedAt`, `CreatedBy`: thời gian và người tạo.
+- `UpdatedBy`: người cập nhật.
+- `DeletedAt`, `DeletedBy`: thời gian và người xóa mềm.
 
 Quan hệ:
 
@@ -324,7 +330,7 @@ Các trường chính:
 - `Id`: khóa chính.
 - `ProductId`: khóa ngoại đến `Products`.
 - `CreatedBy`: khóa ngoại đến `Users`.
-- `TransactionType`: loại giao dịch kho, ví dụ `IN`, `OUT`, `ADJUSTMENT`.
+- `TransactionType`: loại giao dịch kho, ví dụ `IMPORT`, `EXPORT`, `ADJUSTMENT`.
 - `Quantity`: số lượng thay đổi.
 - `QuantityBefore`: tồn kho trước giao dịch.
 - `QuantityAfter`: tồn kho sau giao dịch.
@@ -483,7 +489,7 @@ Các index cơ bản được tạo trên các cột thường dùng để join 
 1. Nhân viên kho tạo `PurchaseOrders` cho một `Supplier`.
 2. Các sản phẩm cần mua được lưu trong `PurchaseOrderItems`.
 3. Khi hàng về kho, hệ thống cập nhật `Inventory`.
-4. Mỗi lần nhập kho được ghi lại trong `StockTransactions` với `TransactionType = IN`.
+4. Mỗi lần nhập kho được ghi lại trong `StockTransactions` với `TransactionType = IMPORT`.
 5. Khi công ty thanh toán cho nhà cung cấp, giao dịch được lưu trong `Payments` với `PurchaseOrderId`.
 
 ### 6.2. Luồng bán hàng
@@ -491,7 +497,7 @@ Các index cơ bản được tạo trên các cột thường dùng để join 
 1. Nhân viên bán hàng tạo `SalesOrders` cho một `Customer`.
 2. Các sản phẩm bán ra được lưu trong `SalesOrderItems`.
 3. Khi xuất hàng, hệ thống cập nhật `Inventory`.
-4. Mỗi lần xuất kho được ghi lại trong `StockTransactions` với `TransactionType = OUT`.
+4. Mỗi lần xuất kho được ghi lại trong `StockTransactions` với `TransactionType = EXPORT`.
 5. Khi khách hàng thanh toán, giao dịch được lưu trong `Payments` với `SalesOrderId`.
 
 ### 6.3. Luồng tồn kho
@@ -506,6 +512,9 @@ Các index cơ bản được tạo trên các cột thường dùng để join 
 - Các bảng chi tiết đơn hàng dùng cascade delete theo header để đơn giản hóa quản lý dữ liệu trong phạm vi challenge.
 - Bảng `Inventory` dùng `ProductId` làm khóa chính để đảm bảo mỗi sản phẩm chỉ có một dòng tồn kho.
 - Bảng `Payments` hỗ trợ cả thanh toán của khách hàng cho sales order và thanh toán cho nhà cung cấp theo purchase order.
+- Các bảng `Customers`, `Suppliers`, `Products`, `Units`, `Categories` ưu tiên soft delete/inactive để giữ lịch sử tham chiếu thay vì xóa cứng.
+- Các API danh sách quan trọng dùng phân trang, trim từ khóa tìm kiếm và `AsNoTracking()` cho query đọc để giảm overhead tracking.
+- Các unique filtered index kết hợp catch `DbUpdateException` giúp hạn chế race condition khi tạo/cập nhật trùng `Code`, `Email`, `Phone`.
 
 ## 8. Dữ liệu mẫu
 
@@ -532,6 +541,8 @@ Thiết kế database đáp ứng các yêu cầu chính của challenge:
 
 - Có đầy đủ entity bắt buộc.
 - Có primary key, foreign key, unique constraint và index cơ bản.
+- Có audit fields, soft delete/inactive cho các bảng chính và unique filtered index cho customer/supplier.
+- Có constants chuẩn hóa status/type cho order, payment và stock transaction.
 - Có dữ liệu mẫu.
 - Có mô tả quan hệ giữa các bảng.
 - Có thể tạo schema bằng EF Core migrations.

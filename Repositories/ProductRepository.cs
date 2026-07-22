@@ -19,7 +19,7 @@ public class ProductRepository : IProductRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Products.AnyAsync(
-            x => x.Sku == sku,
+            x => x.Sku == sku && !x.IsDeleted,
             cancellationToken);
     }
 
@@ -28,7 +28,7 @@ public class ProductRepository : IProductRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Categories.AnyAsync(
-            x => x.Id == categoryId && x.IsActive,
+            x => x.Id == categoryId && x.IsActive && x.DeletedAt == null,
             cancellationToken);
     }
 
@@ -37,7 +37,7 @@ public class ProductRepository : IProductRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Units.AnyAsync(
-            x => x.Id == unitId && x.IsActive,
+            x => x.Id == unitId && x.IsActive && !x.IsDeleted,
             cancellationToken);
     }
 
@@ -62,7 +62,7 @@ public class ProductRepository : IProductRepository
             .Include(x => x.Category)
             .Include(x => x.Unit)
             .FirstOrDefaultAsync(
-                x => x.Id == id,
+                x => x.Id == id && !x.IsDeleted,
                 cancellationToken);
     }
 
@@ -72,6 +72,7 @@ public class ProductRepository : IProductRepository
         return _dbContext.Products
             .Include(x => x.Category)
             .Include(x => x.Unit)
+            .Where(x => !x.IsDeleted)
             .OrderByDescending(x => x.CreatedAt)
             .ToListAsync(cancellationToken);
     }
@@ -86,6 +87,7 @@ public class ProductRepository : IProductRepository
         var query = _dbContext.Products
             .Include(x => x.Category)
             .Include(x => x.Unit)
+            .Where(x => !x.IsDeleted)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -126,7 +128,10 @@ public class ProductRepository : IProductRepository
         Product product,
         CancellationToken cancellationToken = default)
     {
-        _dbContext.Products.Remove(product);
+        product.IsActive = false;
+        product.IsDeleted = true;
+        product.DeletedAt = DateTimeOffset.UtcNow;
+        _dbContext.Products.Update(product);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 }

@@ -1,3 +1,4 @@
+using BackendChallenge.Api.Models.Constants;
 using BackendChallenge.Api.Models.Dtos.Payments;
 using FluentValidation;
 
@@ -15,7 +16,9 @@ public class CreateSalesOrderPaymentRequestValidator : AbstractValidator<CreateS
             .NotEmpty()
             .WithMessage("Payment method is required.")
             .MaximumLength(50)
-            .WithMessage("Payment method must not exceed 50 characters.");
+            .WithMessage("Payment method must not exceed 50 characters.")
+            .Must(x => PaymentMethods.All.Contains(x.Trim().ToUpperInvariant()))
+            .WithMessage($"Payment method must be one of: {string.Join(", ", PaymentMethods.All)}.");
 
         RuleFor(x => x.ReferenceNumber)
             .MaximumLength(100)

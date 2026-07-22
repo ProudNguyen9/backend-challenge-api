@@ -19,7 +19,7 @@ public class CategoryRepository : ICategoryRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Categories.AnyAsync(
-            x => x.Name == name,
+            x => x.Name == name && x.DeletedAt == null,
             cancellationToken);
     }
 
@@ -38,7 +38,7 @@ public class CategoryRepository : ICategoryRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Categories.FirstOrDefaultAsync(
-            x => x.Id == id,
+            x => x.Id == id && x.DeletedAt == null,
             cancellationToken);
     }
 
@@ -46,6 +46,7 @@ public class CategoryRepository : ICategoryRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Categories
+            .Where(x => x.DeletedAt == null)
             .OrderByDescending(x => x.CreatedAt)
             .ToListAsync(cancellationToken);
     }
@@ -62,7 +63,9 @@ public class CategoryRepository : ICategoryRepository
         Category category,
         CancellationToken cancellationToken = default)
     {
-        _dbContext.Categories.Remove(category);
+        category.IsActive = false;
+        category.DeletedAt = DateTimeOffset.UtcNow;
+        _dbContext.Categories.Update(category);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 

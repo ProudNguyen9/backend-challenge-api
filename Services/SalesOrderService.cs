@@ -3,6 +3,7 @@ using BackendChallenge.Api.Data;
 using BackendChallenge.Api.Exceptions;
 using BackendChallenge.Api.Models.Dtos.Payments;
 using BackendChallenge.Api.Models.Dtos.SalesOrders;
+using BackendChallenge.Api.Models.Constants;
 using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Repositories.Interfaces;
@@ -56,8 +57,8 @@ public class SalesOrderService : ISalesOrderService
             OrderNumber = GenerateOrderNumber(),
             CustomerId = request.CustomerId,
             CreatedBy = userId,
-            Status = "DRAFT",
-            PaymentStatus = "UNPAID",
+            Status = OrderStatuses.Draft,
+            PaymentStatus = PaymentStatuses.Unpaid,
             OrderDate = DateTimeOffset.UtcNow,
             Note = request.Note?.Trim(),
             Items = []
@@ -170,12 +171,12 @@ public class SalesOrderService : ISalesOrderService
                 throw new AppException("Sales order not found.", StatusCodes.Status404NotFound);
             }
 
-            if (order.Status == "CONFIRMED")
+            if (order.Status == OrderStatuses.Confirmed)
             {
                 throw new AppException("Sales order is already confirmed.", StatusCodes.Status400BadRequest);
             }
 
-            if (order.Status == "CANCELLED")
+            if (order.Status == OrderStatuses.Cancelled)
             {
                 throw new AppException("Cancelled sales order cannot be confirmed.", StatusCodes.Status400BadRequest);
             }
@@ -224,17 +225,17 @@ public class SalesOrderService : ISalesOrderService
                 {
                     ProductId = item.ProductId,
                     CreatedBy = userId,
-                    TransactionType = "EXPORT",
+                    TransactionType = StockTransactionTypes.Export,
                     Quantity = item.Quantity,
                     QuantityBefore = quantityBefore,
                     QuantityAfter = quantityAfter,
-                    ReferenceType = "SALES_ORDER",
+                    ReferenceType = ReferenceTypes.SalesOrder,
                     ReferenceId = order.Id,
                     Reason = $"Confirm sales order {order.OrderNumber}"
                 }, cancellationToken);
             }
 
-            order.Status = "CONFIRMED";
+            order.Status = OrderStatuses.Confirmed;
             order.ConfirmedAt = DateTimeOffset.UtcNow;
             order.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -264,17 +265,17 @@ public class SalesOrderService : ISalesOrderService
             throw new AppException("Sales order not found.", StatusCodes.Status404NotFound);
         }
 
-        if (order.Status == "CONFIRMED")
+        if (order.Status == OrderStatuses.Confirmed)
         {
             throw new AppException("Confirmed sales order cannot be cancelled.", StatusCodes.Status400BadRequest);
         }
 
-        if (order.Status == "CANCELLED")
+        if (order.Status == OrderStatuses.Cancelled)
         {
             throw new AppException("Sales order is already cancelled.", StatusCodes.Status400BadRequest);
         }
 
-        order.Status = "CANCELLED";
+        order.Status = OrderStatuses.Cancelled;
         order.CancelledAt = DateTimeOffset.UtcNow;
         order.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -319,7 +320,7 @@ public class SalesOrderService : ISalesOrderService
                 PurchaseOrderId = null,
                 CreatedBy = userId,
                 Amount = request.Amount,
-                PaymentMethod = request.PaymentMethod.Trim(),
+                PaymentMethod = request.PaymentMethod.Trim().ToUpperInvariant(),
                 ReferenceNumber = string.IsNullOrWhiteSpace(request.ReferenceNumber)
                     ? null
                     : request.ReferenceNumber.Trim(),
@@ -391,15 +392,15 @@ public class SalesOrderService : ISalesOrderService
     {
         if (paidAmount <= 0)
         {
-            return "UNPAID";
+            return PaymentStatuses.Unpaid;
         }
 
         if (paidAmount < totalAmount)
         {
-            return "PARTIAL";
+            return PaymentStatuses.Partial;
         }
 
-        return "PAID";
+        return PaymentStatuses.Paid;
     }
 
     private static string GenerateOrderNumber()

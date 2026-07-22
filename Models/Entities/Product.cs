@@ -22,9 +22,19 @@ public class Product
 
     public bool IsActive { get; set; } = true;
 
+    public bool IsDeleted { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
+    public Guid? CreatedBy { get; set; }
+
     public DateTimeOffset? UpdatedAt { get; set; }
+
+    public Guid? UpdatedBy { get; set; }
+
+    public DateTimeOffset? DeletedAt { get; set; }
+
+    public Guid? DeletedBy { get; set; }
 
     public Category Category { get; set; } = null!;
 

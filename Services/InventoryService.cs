@@ -1,4 +1,5 @@
 using BackendChallenge.Api.Exceptions;
+using BackendChallenge.Api.Models.Constants;
 using BackendChallenge.Api.Models.Dtos.Inventory;
 using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Repositories.Interfaces;
@@ -58,7 +59,7 @@ public class InventoryService : IInventoryService
         {
             ProductId = request.ProductId,
             CreatedBy = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
-            TransactionType = "IMPORT",
+            TransactionType = StockTransactionTypes.Import,
             Quantity = request.Quantity,
             QuantityBefore = quantityBefore,
             QuantityAfter = quantityAfter,
@@ -110,7 +111,7 @@ public class InventoryService : IInventoryService
         {
             ProductId = request.ProductId,
             CreatedBy = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
-            TransactionType = "EXPORT",
+            TransactionType = StockTransactionTypes.Export,
             Quantity = request.Quantity,
             QuantityBefore = quantityBefore,
             QuantityAfter = quantityAfter,

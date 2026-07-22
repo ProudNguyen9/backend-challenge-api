@@ -19,7 +19,7 @@ public class CustomerRepository : ICustomerRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Customers.AnyAsync(
-            x => x.Code == code,
+            x => x.Code == code && !x.IsDeleted,
             cancellationToken);
     }
 
@@ -28,7 +28,7 @@ public class CustomerRepository : ICustomerRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Customers.AnyAsync(
-            x => x.Phone == phone,
+            x => x.Phone == phone && !x.IsDeleted,
             cancellationToken);
     }
 
@@ -37,7 +37,7 @@ public class CustomerRepository : ICustomerRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Customers.AnyAsync(
-            x => x.Email == email,
+            x => x.Email == email && !x.IsDeleted,
             cancellationToken);
     }
 
@@ -58,12 +58,14 @@ public class CustomerRepository : ICustomerRepository
         return await _dbContext.Customers
             .AsNoTracking()
             .FirstOrDefaultAsync(
-                x => x.Id == id,
+                x => x.Id == id && !x.IsDeleted,
                 cancellationToken);
     }
     public async Task<List<Customer>?> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        return await _dbContext.Customers.ToListAsync(cancellationToken);
+        return await _dbContext.Customers
+            .Where(x => !x.IsDeleted)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<(List<Customer> Items, int TotalItems)> GetPagedAsync(
@@ -72,7 +74,9 @@ public class CustomerRepository : ICustomerRepository
         int limit,
         CancellationToken cancellationToken = default)
     {
-        var query = _dbContext.Customers.AsQueryable();
+        var query = _dbContext.Customers
+            .Where(x => !x.IsDeleted)
+            .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -101,7 +105,10 @@ public class CustomerRepository : ICustomerRepository
 
     public async Task DeleteAsync(Customer customer, CancellationToken cancellationToken = default)
     {
-        _dbContext.Customers.Remove(customer);
+        customer.IsActive = false;
+        customer.IsDeleted = true;
+        customer.DeletedAt = DateTimeOffset.UtcNow;
+        _dbContext.Customers.Update(customer);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 

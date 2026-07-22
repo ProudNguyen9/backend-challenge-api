@@ -20,6 +20,12 @@ public class Payment
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
+    public Guid? UpdatedBy { get; set; }
+
+    public DateTimeOffset? DeletedAt { get; set; }
+
+    public Guid? DeletedBy { get; set; }
+
     public SalesOrder? SalesOrder { get; set; }
     public PurchaseOrder? PurchaseOrder { get; set; }
 

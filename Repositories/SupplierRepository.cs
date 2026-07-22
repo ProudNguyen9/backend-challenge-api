@@ -19,7 +19,7 @@ public class SupplierRepository : ISupplierRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Suppliers.AnyAsync(
-            x => x.Code == code,
+            x => x.Code == code && !x.IsDeleted,
             cancellationToken);
     }
 
@@ -28,7 +28,7 @@ public class SupplierRepository : ISupplierRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Suppliers.AnyAsync(
-            x => x.Phone == phone,
+            x => x.Phone == phone && !x.IsDeleted,
             cancellationToken);
     }
 
@@ -37,7 +37,7 @@ public class SupplierRepository : ISupplierRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Suppliers.AnyAsync(
-            x => x.Email == email,
+            x => x.Email == email && !x.IsDeleted,
             cancellationToken);
     }
 
@@ -56,7 +56,7 @@ public class SupplierRepository : ISupplierRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Suppliers.FirstOrDefaultAsync(
-            x => x.Id == id,
+            x => x.Id == id && !x.IsDeleted,
             cancellationToken);
     }
 
@@ -64,6 +64,7 @@ public class SupplierRepository : ISupplierRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Suppliers
+            .Where(x => !x.IsDeleted)
             .OrderByDescending(x => x.CreatedAt)
             .ToListAsync(cancellationToken);
     }
@@ -80,7 +81,10 @@ public class SupplierRepository : ISupplierRepository
         Supplier supplier,
         CancellationToken cancellationToken = default)
     {
-        _dbContext.Suppliers.Remove(supplier);
+        supplier.IsActive = false;
+        supplier.IsDeleted = true;
+        supplier.DeletedAt = DateTimeOffset.UtcNow;
+        _dbContext.Suppliers.Update(supplier);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 

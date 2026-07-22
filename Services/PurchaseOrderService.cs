@@ -1,6 +1,7 @@
 using AutoMapper;
 using BackendChallenge.Api.Exceptions;
 using BackendChallenge.Api.Models.Dtos.PurchaseOrders;
+using BackendChallenge.Api.Models.Constants;
 using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Repositories.Interfaces;
@@ -60,7 +61,7 @@ public class PurchaseOrderService : IPurchaseOrderService
             OrderNumber = GenerateOrderNumber(),
             SupplierId = request.SupplierId,
             CreatedBy = userId,
-            Status = "DRAFT",
+            Status = OrderStatuses.Draft,
             OrderDate = DateTimeOffset.UtcNow,
             Note = request.Note?.Trim(),
             Items = request.Items.Select(item => new PurchaseOrderItem
@@ -134,12 +135,12 @@ public class PurchaseOrderService : IPurchaseOrderService
             throw new AppException("Purchase order not found.", StatusCodes.Status404NotFound);
         }
 
-        if (order.Status == "CONFIRMED")
+        if (order.Status == OrderStatuses.Confirmed)
         {
             throw new AppException("Purchase order is already confirmed.", StatusCodes.Status400BadRequest);
         }
 
-        if (order.Status == "CANCELLED")
+        if (order.Status == OrderStatuses.Cancelled)
         {
             throw new AppException("Cancelled purchase order cannot be confirmed.", StatusCodes.Status400BadRequest);
         }
@@ -175,17 +176,17 @@ public class PurchaseOrderService : IPurchaseOrderService
             {
                 ProductId = item.ProductId,
                 CreatedBy = userId,
-                TransactionType = "IMPORT",
+                TransactionType = StockTransactionTypes.Import,
                 Quantity = item.Quantity,
                 QuantityBefore = quantityBefore,
                 QuantityAfter = quantityAfter,
-                ReferenceType = "PURCHASE_ORDER",
+                ReferenceType = ReferenceTypes.PurchaseOrder,
                 ReferenceId = order.Id,
                 Reason = $"Confirm purchase order {order.OrderNumber}"
             }, cancellationToken);
         }
 
-        order.Status = "CONFIRMED";
+        order.Status = OrderStatuses.Confirmed;
         order.ConfirmedAt = DateTimeOffset.UtcNow;
         order.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -205,17 +206,17 @@ public class PurchaseOrderService : IPurchaseOrderService
             throw new AppException("Purchase order not found.", StatusCodes.Status404NotFound);
         }
 
-        if (order.Status == "CONFIRMED")
+        if (order.Status == OrderStatuses.Confirmed)
         {
             throw new AppException("Confirmed purchase order cannot be cancelled.", StatusCodes.Status400BadRequest);
         }
 
-        if (order.Status == "CANCELLED")
+        if (order.Status == OrderStatuses.Cancelled)
         {
             throw new AppException("Purchase order is already cancelled.", StatusCodes.Status400BadRequest);
         }
 
-        order.Status = "CANCELLED";
+        order.Status = OrderStatuses.Cancelled;
         order.CancelledAt = DateTimeOffset.UtcNow;
         order.UpdatedAt = DateTimeOffset.UtcNow;
 

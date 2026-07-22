@@ -19,7 +19,7 @@ public class UnitRepository : IUnitRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Units.AnyAsync(
-            x => x.Name == name,
+            x => x.Name == name && !x.IsDeleted,
             cancellationToken);
     }
 
@@ -28,7 +28,7 @@ public class UnitRepository : IUnitRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Units.AnyAsync(
-            x => x.Symbol == symbol,
+            x => x.Symbol == symbol && !x.IsDeleted,
             cancellationToken);
     }
 
@@ -47,7 +47,7 @@ public class UnitRepository : IUnitRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Units.FirstOrDefaultAsync(
-            x => x.Id == id,
+            x => x.Id == id && !x.IsDeleted,
             cancellationToken);
     }
 
@@ -55,6 +55,7 @@ public class UnitRepository : IUnitRepository
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Units
+            .Where(x => !x.IsDeleted)
             .OrderByDescending(x => x.CreatedAt)
             .ToListAsync(cancellationToken);
     }
@@ -71,7 +72,10 @@ public class UnitRepository : IUnitRepository
         Unit unit,
         CancellationToken cancellationToken = default)
     {
-        _dbContext.Units.Remove(unit);
+        unit.IsActive = false;
+        unit.IsDeleted = true;
+        unit.DeletedAt = DateTimeOffset.UtcNow;
+        _dbContext.Units.Update(unit);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 

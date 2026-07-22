@@ -1,3 +1,5 @@
+using BackendChallenge.Api.Models.Constants;
+
 namespace BackendChallenge.Api.Models.Entities;
 
 public class PurchaseOrder
@@ -10,7 +12,7 @@ public class PurchaseOrder
 
     public Guid CreatedBy { get; set; }
 
-    public string Status { get; set; } = "DRAFT";
+    public string Status { get; set; } = OrderStatuses.Draft;
 
     public DateTimeOffset OrderDate { get; set; } = DateTimeOffset.UtcNow;
 
@@ -25,6 +27,12 @@ public class PurchaseOrder
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public DateTimeOffset? UpdatedAt { get; set; }
+
+    public Guid? UpdatedBy { get; set; }
+
+    public DateTimeOffset? DeletedAt { get; set; }
+
+    public Guid? DeletedBy { get; set; }
 
     public Supplier Supplier { get; set; } = null!;
 

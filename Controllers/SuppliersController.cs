@@ -39,15 +39,19 @@ public class SuppliersController : ControllerBase
     }
 
     [HttpGet]
-    [ProducesResponseType(typeof(ApiResponse<List<SupplierResponse>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<PagedResponse<SupplierResponse>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAllAsync(
+        [FromQuery] SupplierQueryRequest request,
         CancellationToken cancellationToken)
     {
-        var suppliers = await _supplierService.GetAllAsync(cancellationToken);
+        var suppliers = await _supplierService.GetAllAsync(
+            request,
+            cancellationToken);
 
-        return Ok(ApiResponse<List<SupplierResponse>>.SuccessResponse(
-            suppliers,
-            "Suppliers retrieved successfully."));
+        return Ok(
+            ApiResponse<PagedResponse<SupplierResponse>>.SuccessResponse(
+                suppliers,
+                "Suppliers retrieved successfully."));
     }
 
     [HttpGet("{id}", Name = "GetSupplierById")]

@@ -1,4 +1,5 @@
 using BackendChallenge.Api.Models.Dtos.Suppliers;
+using BackendChallenge.Api.Models.Responses;
 
 namespace BackendChallenge.Api.Services.Interfaces;
 
@@ -8,7 +9,8 @@ public interface ISupplierService
         CreateSupplierRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<List<SupplierResponse>> GetAllAsync(
+    Task<PagedResponse<SupplierResponse>> GetAllAsync(
+        SupplierQueryRequest request,
         CancellationToken cancellationToken = default);
 
     Task<SupplierResponse?> GetByIdAsync(

@@ -2,6 +2,7 @@ using AutoMapper;
 using BackendChallenge.Api.Exceptions;
 using BackendChallenge.Api.Models.Dtos.Suppliers;
 using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
 using FluentValidation;
@@ -50,12 +51,32 @@ public class SupplierService : ISupplierService
         return _mapper.Map<SupplierResponse>(createdSupplier);
     }
 
-    public async Task<List<SupplierResponse>> GetAllAsync(
+    public async Task<PagedResponse<SupplierResponse>> GetAllAsync(
+        SupplierQueryRequest request,
         CancellationToken cancellationToken = default)
     {
-        var suppliers = await _supplierRepository.GetAllAsync(cancellationToken);
+        var page = request.Page < 1 ? 1 : request.Page;
+        var limit = request.Limit < 1 ? 10 : request.Limit;
 
-        return _mapper.Map<List<SupplierResponse>>(suppliers);
+        var (suppliers, totalItems) = await _supplierRepository.GetPagedAsync(
+            request.Search,
+            page,
+            limit,
+            cancellationToken);
+
+        var items = _mapper.Map<List<SupplierResponse>>(suppliers);
+        var totalPages = (int)Math.Ceiling(totalItems / (double)limit);
+
+        return new PagedResponse<SupplierResponse>
+        {
+            Items = items,
+            Page = page,
+            Limit = limit,
+            TotalItems = totalItems,
+            TotalPages = totalPages,
+            HasNextPage = page < totalPages,
+            HasPreviousPage = page > 1
+        };
     }
 
     public async Task<SupplierResponse?> GetByIdAsync(

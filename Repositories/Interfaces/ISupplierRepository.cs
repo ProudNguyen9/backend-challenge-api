@@ -24,7 +24,10 @@ public interface ISupplierRepository
         Guid id,
         CancellationToken cancellationToken = default);
 
-    Task<List<Supplier>> GetAllAsync(
+    Task<(List<Supplier> Items, int TotalItems)> GetPagedAsync(
+        string? search,
+        int page,
+        int limit,
         CancellationToken cancellationToken = default);
 
     Task UpdateAsync(

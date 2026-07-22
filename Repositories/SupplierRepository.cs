@@ -60,13 +60,35 @@ public class SupplierRepository : ISupplierRepository
             cancellationToken);
     }
 
-    public Task<List<Supplier>> GetAllAsync(
+    public async Task<(List<Supplier> Items, int TotalItems)> GetPagedAsync(
+        string? search,
+        int page,
+        int limit,
         CancellationToken cancellationToken = default)
     {
-        return _dbContext.Suppliers
+        var query = _dbContext.Suppliers
             .Where(x => !x.IsDeleted)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var normalizedSearch = search.Trim();
+            query = query.Where(x =>
+                x.Name.Contains(normalizedSearch) ||
+                x.Code.Contains(normalizedSearch) ||
+                (x.Email != null && x.Email.Contains(normalizedSearch)) ||
+                (x.Phone != null && x.Phone.Contains(normalizedSearch)));
+        }
+
+        var totalItems = await query.CountAsync(cancellationToken);
+
+        var items = await query
             .OrderByDescending(x => x.CreatedAt)
+            .Skip((page - 1) * limit)
+            .Take(limit)
             .ToListAsync(cancellationToken);
+
+        return (items, totalItems);
     }
 
     public async Task UpdateAsync(

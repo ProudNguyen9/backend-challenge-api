@@ -6,6 +6,7 @@ namespace BackendChallenge.Api.Services.Interfaces;
 public interface ISupplierService
 {
     Task<SupplierResponse> CreateAsync(
+        Guid? userId,
         CreateSupplierRequest request,
         CancellationToken cancellationToken = default);
 
@@ -19,10 +20,12 @@ public interface ISupplierService
 
     Task<SupplierResponse?> UpdateAsync(
         Guid id,
+        Guid? userId,
         UpdateSupplierRequest request,
         CancellationToken cancellationToken = default);
 
     Task<bool> DeleteAsync(
         Guid id,
+        Guid? userId,
         CancellationToken cancellationToken = default);
 }

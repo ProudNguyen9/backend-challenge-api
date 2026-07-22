@@ -86,7 +86,15 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Customer>(entity =>
         {
             entity.HasKey(x => x.Id);
-            entity.HasIndex(x => x.Code).IsUnique();
+            entity.HasIndex(x => x.Code)
+                .IsUnique()
+                .HasFilter("\"IsDeleted\" = false");
+            entity.HasIndex(x => x.Phone)
+                .IsUnique()
+                .HasFilter("\"Phone\" IS NOT NULL AND \"IsDeleted\" = false");
+            entity.HasIndex(x => x.Email)
+                .IsUnique()
+                .HasFilter("\"Email\" IS NOT NULL AND \"IsDeleted\" = false");
 
             entity.Property(x => x.Code).HasMaxLength(50).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
@@ -99,7 +107,15 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Supplier>(entity =>
         {
             entity.HasKey(x => x.Id);
-            entity.HasIndex(x => x.Code).IsUnique();
+            entity.HasIndex(x => x.Code)
+                .IsUnique()
+                .HasFilter("\"IsDeleted\" = false");
+            entity.HasIndex(x => x.Phone)
+                .IsUnique()
+                .HasFilter("\"Phone\" IS NOT NULL AND \"IsDeleted\" = false");
+            entity.HasIndex(x => x.Email)
+                .IsUnique()
+                .HasFilter("\"Email\" IS NOT NULL AND \"IsDeleted\" = false");
 
             entity.Property(x => x.Code).HasMaxLength(50).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(200).IsRequired();

@@ -68,6 +68,7 @@ public class SupplierRepository : ISupplierRepository
     {
         var query = _dbContext.Suppliers
             .Where(x => !x.IsDeleted)
+            .AsNoTracking()
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))

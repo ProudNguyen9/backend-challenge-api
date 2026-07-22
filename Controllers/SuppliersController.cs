@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using BackendChallenge.Api.Models.Dtos.Suppliers;
 using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Services.Interfaces;
@@ -24,7 +25,10 @@ public class SuppliersController : ControllerBase
         [FromBody] CreateSupplierRequest request,
         CancellationToken cancellationToken)
     {
+        var userId = GetCurrentUserId();
+
         var supplier = await _supplierService.CreateAsync(
+            userId,
             request,
             cancellationToken);
 
@@ -84,8 +88,11 @@ public class SuppliersController : ControllerBase
         [FromBody] UpdateSupplierRequest request,
         CancellationToken cancellationToken)
     {
+        var userId = GetCurrentUserId();
+
         var supplier = await _supplierService.UpdateAsync(
             id,
+            userId,
             request,
             cancellationToken);
 
@@ -108,8 +115,11 @@ public class SuppliersController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
+        var userId = GetCurrentUserId();
+
         var deleted = await _supplierService.DeleteAsync(
             id,
+            userId,
             cancellationToken);
 
         if (!deleted)
@@ -121,6 +131,15 @@ public class SuppliersController : ControllerBase
         return Ok(ApiResponse<object>.SuccessResponse(
             null,
             "Supplier deleted successfully."));
+    }
+
+    private Guid? GetCurrentUserId()
+    {
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        return Guid.TryParse(userIdValue, out var userId)
+            ? userId
+            : null;
     }
 }
 

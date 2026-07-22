@@ -6,6 +6,8 @@ using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
 using AutoMapper;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace BackendChallenge.Api.Services;
 
@@ -29,6 +31,7 @@ public class CustomerService : ICustomerService
     }
 
     public async Task<CustomerResponse> CreateAsync(
+        Guid? userId,
         CreateCustomerRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -80,11 +83,22 @@ public class CustomerService : ICustomerService
         var customer = _mapper.Map<Customer>(normalizedRequest);
         customer.IsActive = true;
         customer.CreatedAt = DateTimeOffset.UtcNow;
+        customer.CreatedBy = userId;
 
-        var createdCustomer =
-            await _customerRepository.AddAsync(
+        Customer createdCustomer;
+
+        try
+        {
+            createdCustomer = await _customerRepository.AddAsync(
                 customer,
                 cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        {
+            throw new AppException(
+                "Customer code, phone or email already exists.",
+                StatusCodes.Status409Conflict);
+        }
 
         return _mapper.Map<CustomerResponse>(createdCustomer);
     }
@@ -142,7 +156,7 @@ public class CustomerService : ICustomerService
             HasPreviousPage = page > 1
         };
     }
-    public async Task<CustomerResponse?> UpdateAsync(Guid id, UpdateCustomerRequest request, CancellationToken cancellationToken = default)
+    public async Task<CustomerResponse?> UpdateAsync(Guid id, Guid? userId, UpdateCustomerRequest request, CancellationToken cancellationToken = default)
     {
         await _updateValidator.ValidateAndThrowAsync(request, cancellationToken);
 
@@ -195,13 +209,23 @@ public class CustomerService : ICustomerService
 
         _mapper.Map(normalizedRequest, customer);
         customer.UpdatedAt = DateTimeOffset.UtcNow;
+        customer.UpdatedBy = userId;
 
-        await _customerRepository.UpdateAsync(customer, cancellationToken);
+        try
+        {
+            await _customerRepository.UpdateAsync(customer, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        {
+            throw new AppException(
+                "Customer code, phone or email already exists.",
+                StatusCodes.Status409Conflict);
+        }
 
         return _mapper.Map<CustomerResponse>(customer);
     }
 
-    public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<bool> DeleteAsync(Guid id, Guid? userId, CancellationToken cancellationToken = default)
     {
         var customer = await _customerRepository.GetByIdAsync(id, cancellationToken);
         if (customer is null)
@@ -217,7 +241,9 @@ public class CustomerService : ICustomerService
                 StatusCodes.Status409Conflict);
         }
 
+        customer.DeletedBy = userId;
         await _customerRepository.DeleteAsync(customer, cancellationToken);
+
         return true;
     }
 
@@ -253,5 +279,11 @@ public class CustomerService : ICustomerService
             Address = NormalizeNullable(request.Address),
             IsActive = request.IsActive
         };
+    }
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException exception)
+    {
+        return exception.InnerException is PostgresException postgresException
+            && postgresException.SqlState == PostgresErrorCodes.UniqueViolation;
     }
 }

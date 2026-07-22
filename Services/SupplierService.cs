@@ -6,6 +6,8 @@ using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace BackendChallenge.Api.Services;
 
@@ -29,6 +31,7 @@ public class SupplierService : ISupplierService
     }
 
     public async Task<SupplierResponse> CreateAsync(
+        Guid? userId,
         CreateSupplierRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -43,10 +46,22 @@ public class SupplierService : ISupplierService
         var supplier = _mapper.Map<Supplier>(normalizedRequest);
         supplier.IsActive = true;
         supplier.CreatedAt = DateTimeOffset.UtcNow;
+        supplier.CreatedBy = userId;
 
-        var createdSupplier = await _supplierRepository.AddAsync(
-            supplier,
-            cancellationToken);
+        Supplier createdSupplier;
+
+        try
+        {
+            createdSupplier = await _supplierRepository.AddAsync(
+                supplier,
+                cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        {
+            throw new AppException(
+                "Supplier code, phone or email already exists.",
+                StatusCodes.Status409Conflict);
+        }
 
         return _mapper.Map<SupplierResponse>(createdSupplier);
     }
@@ -92,6 +107,7 @@ public class SupplierService : ISupplierService
 
     public async Task<SupplierResponse?> UpdateAsync(
         Guid id,
+        Guid? userId,
         UpdateSupplierRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -120,14 +136,25 @@ public class SupplierService : ISupplierService
 
         _mapper.Map(normalizedRequest, supplier);
         supplier.UpdatedAt = DateTimeOffset.UtcNow;
+        supplier.UpdatedBy = userId;
 
-        await _supplierRepository.UpdateAsync(supplier, cancellationToken);
+        try
+        {
+            await _supplierRepository.UpdateAsync(supplier, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        {
+            throw new AppException(
+                "Supplier code, phone or email already exists.",
+                StatusCodes.Status409Conflict);
+        }
 
         return _mapper.Map<SupplierResponse>(supplier);
     }
 
     public async Task<bool> DeleteAsync(
         Guid id,
+        Guid? userId,
         CancellationToken cancellationToken = default)
     {
         var supplier = await _supplierRepository.GetByIdAsync(id, cancellationToken);
@@ -147,6 +174,7 @@ public class SupplierService : ISupplierService
                 StatusCodes.Status409Conflict);
         }
 
+        supplier.DeletedBy = userId;
         await _supplierRepository.DeleteAsync(supplier, cancellationToken);
 
         return true;
@@ -243,5 +271,11 @@ public class SupplierService : ISupplierService
             Address = NormalizeNullable(request.Address),
             IsActive = request.IsActive
         };
+    }
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException exception)
+    {
+        return exception.InnerException is PostgresException postgresException
+            && postgresException.SqlState == PostgresErrorCodes.UniqueViolation;
     }
 }

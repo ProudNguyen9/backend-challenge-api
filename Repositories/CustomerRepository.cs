@@ -65,6 +65,7 @@ public class CustomerRepository : ICustomerRepository
     {
         return await _dbContext.Customers
             .Where(x => !x.IsDeleted)
+            .AsNoTracking()
             .ToListAsync(cancellationToken);
     }
 
@@ -76,6 +77,7 @@ public class CustomerRepository : ICustomerRepository
     {
         var query = _dbContext.Customers
             .Where(x => !x.IsDeleted)
+            .AsNoTracking()
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using BackendChallenge.Api.Models.Dtos.Customers;
 using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Services.Interfaces;
@@ -24,7 +25,10 @@ public class CustomersController : ControllerBase
         [FromBody] CreateCustomerRequest request,
         CancellationToken cancellationToken)
     {
+        var userId = GetCurrentUserId();
+
         var customer = await _customerService.CreateAsync(
+            userId,
             request,
             cancellationToken);
 
@@ -83,7 +87,13 @@ public class CustomersController : ControllerBase
         [FromBody] UpdateCustomerRequest request,
         CancellationToken cancellationToken)
     {
-        var customer = await _customerService.UpdateAsync(id, request, cancellationToken);
+        var userId = GetCurrentUserId();
+
+        var customer = await _customerService.UpdateAsync(
+            id,
+            userId,
+            request,
+            cancellationToken);
 
         if (customer is null)
         {
@@ -105,12 +115,26 @@ public class CustomersController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
-        await _customerService.DeleteAsync(id, cancellationToken);
+        var userId = GetCurrentUserId();
+
+        await _customerService.DeleteAsync(
+            id,
+            userId,
+            cancellationToken);
 
         return Ok(
             ApiResponse<object>.SuccessResponse(
                 null,
                 "Customer deleted successfully."));
+    }
+
+    private Guid? GetCurrentUserId()
+    {
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        return Guid.TryParse(userIdValue, out var userId)
+            ? userId
+            : null;
     }
 
 }

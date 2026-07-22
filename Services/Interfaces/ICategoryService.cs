@@ -6,6 +6,7 @@ namespace BackendChallenge.Api.Services.Interfaces;
 public interface ICategoryService
 {
     Task<CategoryResponse> CreateAsync(
+        Guid? userId,
         CreateCategoryRequest request,
         CancellationToken cancellationToken = default);
 
@@ -19,10 +20,12 @@ public interface ICategoryService
 
     Task<CategoryResponse?> UpdateAsync(
         Guid id,
+        Guid? userId,
         UpdateCategoryRequest request,
         CancellationToken cancellationToken = default);
 
     Task<bool> DeleteAsync(
         Guid id,
+        Guid? userId,
         CancellationToken cancellationToken = default);
 }

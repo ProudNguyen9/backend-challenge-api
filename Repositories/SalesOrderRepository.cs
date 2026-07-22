@@ -58,6 +58,7 @@ public class SalesOrderRepository : ISalesOrderRepository
             .Include(x => x.Customer)
             .Include(x => x.Items)
                 .ThenInclude(x => x.Product)
+            .AsNoTracking()
             .OrderByDescending(x => x.CreatedAt)
             .ToListAsync(cancellationToken);
     }
@@ -84,6 +85,7 @@ public class SalesOrderRepository : ISalesOrderRepository
             .Include(x => x.Customer)
             .Include(x => x.Items)
                 .ThenInclude(x => x.Product)
+            .AsNoTracking()
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(status))
@@ -129,6 +131,7 @@ public class SalesOrderRepository : ISalesOrderRepository
     public Task<List<Payment>> GetPaymentsBySalesOrderIdAsync(Guid salesOrderId, CancellationToken cancellationToken)
     {
         return _dbContext.Payments
+            .AsNoTracking()
             .Where(x => x.SalesOrderId == salesOrderId)
             .OrderByDescending(x => x.PaidAt)
             .ToListAsync(cancellationToken);

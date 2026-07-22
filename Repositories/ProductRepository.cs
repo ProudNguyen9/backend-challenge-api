@@ -61,6 +61,7 @@ public class ProductRepository : IProductRepository
         return _dbContext.Products
             .Include(x => x.Category)
             .Include(x => x.Unit)
+            .AsNoTracking()
             .FirstOrDefaultAsync(
                 x => x.Id == id && !x.IsDeleted,
                 cancellationToken);
@@ -72,6 +73,7 @@ public class ProductRepository : IProductRepository
         return _dbContext.Products
             .Include(x => x.Category)
             .Include(x => x.Unit)
+            .AsNoTracking()
             .Where(x => !x.IsDeleted)
             .OrderByDescending(x => x.CreatedAt)
             .ToListAsync(cancellationToken);
@@ -87,6 +89,7 @@ public class ProductRepository : IProductRepository
         var query = _dbContext.Products
             .Include(x => x.Category)
             .Include(x => x.Unit)
+            .AsNoTracking()
             .Where(x => !x.IsDeleted)
             .AsQueryable();
 

@@ -29,6 +29,7 @@ public class UnitService : IUnitService
     }
 
     public async Task<UnitResponse> CreateAsync(
+        Guid? userId,
         CreateUnitRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -41,6 +42,7 @@ public class UnitService : IUnitService
         var unit = _mapper.Map<Unit>(normalizedRequest);
         unit.IsActive = true;
         unit.CreatedAt = DateTimeOffset.UtcNow;
+        unit.CreatedBy = userId;
 
         var createdUnit = await _unitRepository.AddAsync(unit, cancellationToken);
 
@@ -88,6 +90,7 @@ public class UnitService : IUnitService
 
     public async Task<UnitResponse?> UpdateAsync(
         Guid id,
+        Guid? userId,
         UpdateUnitRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -111,6 +114,7 @@ public class UnitService : IUnitService
 
         _mapper.Map(normalizedRequest, unit);
         unit.UpdatedAt = DateTimeOffset.UtcNow;
+        unit.UpdatedBy = userId;
 
         await _unitRepository.UpdateAsync(unit, cancellationToken);
 
@@ -119,6 +123,7 @@ public class UnitService : IUnitService
 
     public async Task<bool> DeleteAsync(
         Guid id,
+        Guid? userId,
         CancellationToken cancellationToken = default)
     {
         var unit = await _unitRepository.GetByIdAsync(id, cancellationToken);
@@ -135,6 +140,7 @@ public class UnitService : IUnitService
                 StatusCodes.Status409Conflict);
         }
 
+        unit.DeletedBy = userId;
         await _unitRepository.DeleteAsync(unit, cancellationToken);
 
         return true;

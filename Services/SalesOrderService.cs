@@ -238,6 +238,7 @@ public class SalesOrderService : ISalesOrderService
             order.Status = OrderStatuses.Confirmed;
             order.ConfirmedAt = DateTimeOffset.UtcNow;
             order.UpdatedAt = DateTimeOffset.UtcNow;
+            order.UpdatedBy = userId;
 
             await _salesOrderRepository.SaveChangesAsync(cancellationToken);
             // test transaction 
@@ -256,6 +257,7 @@ public class SalesOrderService : ISalesOrderService
 
     public async Task<SalesOrderResponse> CancelAsync(
         Guid id,
+        Guid userId,
         CancellationToken cancellationToken = default)
     {
         var order = await _salesOrderRepository.GetByIdAsync(id, cancellationToken);
@@ -278,6 +280,7 @@ public class SalesOrderService : ISalesOrderService
         order.Status = OrderStatuses.Cancelled;
         order.CancelledAt = DateTimeOffset.UtcNow;
         order.UpdatedAt = DateTimeOffset.UtcNow;
+        order.UpdatedBy = userId;
 
         await _salesOrderRepository.SaveChangesAsync(cancellationToken);
 
@@ -335,6 +338,7 @@ public class SalesOrderService : ISalesOrderService
 
             order.PaymentStatus = CalculatePaymentStatus(newPaidAmount, order.TotalAmount);
             order.UpdatedAt = DateTimeOffset.UtcNow;
+            order.UpdatedBy = userId;
 
             await _salesOrderRepository.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);

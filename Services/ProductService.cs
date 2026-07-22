@@ -31,6 +31,7 @@ public class ProductService : IProductService
     }
 
     public async Task<ProductResponse> CreateAsync(
+        Guid? userId,
         CreateProductRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -44,6 +45,7 @@ public class ProductService : IProductService
         var product = _mapper.Map<Product>(normalizedRequest);
         product.IsActive = true;
         product.CreatedAt = DateTimeOffset.UtcNow;
+        product.CreatedBy = userId;
 
         Product createdProduct;
 
@@ -103,6 +105,7 @@ public class ProductService : IProductService
 
     public async Task<ProductResponse?> UpdateAsync(
         Guid id,
+        Guid? userId,
         UpdateProductRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -124,6 +127,7 @@ public class ProductService : IProductService
 
         _mapper.Map(normalizedRequest, product);
         product.UpdatedAt = DateTimeOffset.UtcNow;
+        product.UpdatedBy = userId;
 
         try
         {
@@ -141,6 +145,7 @@ public class ProductService : IProductService
 
     public async Task<bool> DeleteAsync(
         Guid id,
+        Guid? userId,
         CancellationToken cancellationToken = default)
     {
         var product = await _productRepository.GetByIdAsync(id, cancellationToken);
@@ -152,10 +157,12 @@ public class ProductService : IProductService
         var hasTransactions = await _productRepository.HasTransactionsAsync(id, cancellationToken);
         if (hasTransactions)
         {
+            product.UpdatedBy = userId;
             await _productRepository.DeactivateAsync(product, cancellationToken);
         }
         else
         {
+            product.DeletedBy = userId;
             await _productRepository.DeleteAsync(product, cancellationToken);
         }
 

@@ -22,6 +22,7 @@ public class InventoryService : IInventoryService
     }
 
     public async Task<InventoryResponse> ImportAsync(
+        Guid userId,
         InventoryImportRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -58,7 +59,7 @@ public class InventoryService : IInventoryService
         await _inventoryRepository.AddTransactionAsync(new StockTransaction
         {
             ProductId = request.ProductId,
-            CreatedBy = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+            CreatedBy = userId,
             TransactionType = StockTransactionTypes.Import,
             Quantity = request.Quantity,
             QuantityBefore = quantityBefore,
@@ -77,6 +78,7 @@ public class InventoryService : IInventoryService
     }
 
     public async Task<InventoryResponse> ExportAsync(
+        Guid userId,
         InventoryExportRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -110,7 +112,7 @@ public class InventoryService : IInventoryService
         await _inventoryRepository.AddTransactionAsync(new StockTransaction
         {
             ProductId = request.ProductId,
-            CreatedBy = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+            CreatedBy = userId,
             TransactionType = StockTransactionTypes.Export,
             Quantity = request.Quantity,
             QuantityBefore = quantityBefore,

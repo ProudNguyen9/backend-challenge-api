@@ -55,9 +55,11 @@ public class SupplierRepository : ISupplierRepository
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        return _dbContext.Suppliers.FirstOrDefaultAsync(
-            x => x.Id == id && !x.IsDeleted,
-            cancellationToken);
+        return _dbContext.Suppliers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.Id == id && !x.IsDeleted,
+                cancellationToken);
     }
 
     public async Task<(List<Supplier> Items, int TotalItems)> GetPagedAsync(

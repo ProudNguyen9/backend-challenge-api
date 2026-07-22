@@ -46,16 +46,19 @@ public class UnitRepository : IUnitRepository
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        return _dbContext.Units.FirstOrDefaultAsync(
-            x => x.Id == id && !x.IsDeleted,
-            cancellationToken);
+        return _dbContext.Units
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.Id == id && x.IsActive && !x.IsDeleted,
+                cancellationToken);
     }
 
     public Task<List<Unit>> GetAllAsync(
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Units
-            .Where(x => !x.IsDeleted)
+            .AsNoTracking()
+            .Where(x => x.IsActive && !x.IsDeleted)
             .OrderByDescending(x => x.CreatedAt)
             .ToListAsync(cancellationToken);
     }
@@ -67,7 +70,8 @@ public class UnitRepository : IUnitRepository
         CancellationToken cancellationToken = default)
     {
         var query = _dbContext.Units
-            .Where(x => !x.IsDeleted)
+            .AsNoTracking()
+            .Where(x => x.IsActive && !x.IsDeleted)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))

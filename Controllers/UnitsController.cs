@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using BackendChallenge.Api.Models.Dtos.Units;
 using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Services.Interfaces;
@@ -24,7 +25,12 @@ public class UnitsController : ControllerBase
         [FromBody] CreateUnitRequest request,
         CancellationToken cancellationToken)
     {
-        var unit = await _unitService.CreateAsync(request, cancellationToken);
+        var userId = GetCurrentUserId();
+
+        var unit = await _unitService.CreateAsync(
+            userId,
+            request,
+            cancellationToken);
 
         var response = ApiResponse<UnitResponse>.SuccessResponse(
             unit,
@@ -76,7 +82,13 @@ public class UnitsController : ControllerBase
         [FromBody] UpdateUnitRequest request,
         CancellationToken cancellationToken)
     {
-        var unit = await _unitService.UpdateAsync(id, request, cancellationToken);
+        var userId = GetCurrentUserId();
+
+        var unit = await _unitService.UpdateAsync(
+            id,
+            userId,
+            request,
+            cancellationToken);
 
         if (unit is null)
         {
@@ -95,7 +107,12 @@ public class UnitsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
-        var deleted = await _unitService.DeleteAsync(id, cancellationToken);
+        var userId = GetCurrentUserId();
+
+        var deleted = await _unitService.DeleteAsync(
+            id,
+            userId,
+            cancellationToken);
 
         if (!deleted)
         {
@@ -104,5 +121,14 @@ public class UnitsController : ControllerBase
         return Ok(ApiResponse<object>.SuccessResponse(
             null,
             "Unit deleted successfully."));
+    }
+
+    private Guid? GetCurrentUserId()
+    {
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        return Guid.TryParse(userIdValue, out var userId)
+            ? userId
+            : null;
     }
 }

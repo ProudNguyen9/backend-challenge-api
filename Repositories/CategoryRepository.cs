@@ -37,16 +37,19 @@ public class CategoryRepository : ICategoryRepository
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        return _dbContext.Categories.FirstOrDefaultAsync(
-            x => x.Id == id && x.DeletedAt == null,
-            cancellationToken);
+        return _dbContext.Categories
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.Id == id && x.IsActive && x.DeletedAt == null,
+                cancellationToken);
     }
 
     public Task<List<Category>> GetAllAsync(
         CancellationToken cancellationToken = default)
     {
         return _dbContext.Categories
-            .Where(x => x.DeletedAt == null)
+            .AsNoTracking()
+            .Where(x => x.IsActive && x.DeletedAt == null)
             .OrderByDescending(x => x.CreatedAt)
             .ToListAsync(cancellationToken);
     }
@@ -58,7 +61,8 @@ public class CategoryRepository : ICategoryRepository
         CancellationToken cancellationToken = default)
     {
         var query = _dbContext.Categories
-            .Where(x => x.DeletedAt == null)
+            .AsNoTracking()
+            .Where(x => x.IsActive && x.DeletedAt == null)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))

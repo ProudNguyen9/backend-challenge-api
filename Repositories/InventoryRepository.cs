@@ -39,6 +39,7 @@ public class InventoryRepository : IInventoryRepository
     {
         return _dbContext.StockTransactions
              .Include(x => x.Product)
+             .AsNoTracking()
              .OrderByDescending(x => x.CreatedAt)
              .ToListAsync(cancellationToken);
     }

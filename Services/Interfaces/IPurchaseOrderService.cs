@@ -16,5 +16,5 @@ public interface IPurchaseOrderService
 
     Task<PurchaseOrderResponse> ConfirmAsync(Guid id, Guid userId, CancellationToken cancellationToken = default);
 
-    Task<PurchaseOrderResponse> CancelAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<PurchaseOrderResponse> CancelAsync(Guid id, Guid userId, CancellationToken cancellationToken = default);
 }

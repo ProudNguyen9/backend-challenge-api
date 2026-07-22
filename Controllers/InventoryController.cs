@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using BackendChallenge.Api.Models.Dtos.Inventory;
 using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Services.Interfaces;
@@ -26,7 +27,17 @@ public class InventoryController : ControllerBase
         [FromBody] InventoryImportRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await _inventoryService.ImportAsync(request, cancellationToken);
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!Guid.TryParse(userIdValue, out var userId))
+        {
+            return Unauthorized(ApiResponse<object>.ErrorResponse("Invalid token."));
+        }
+
+        var result = await _inventoryService.ImportAsync(
+            userId,
+            request,
+            cancellationToken);
 
         return Ok(ApiResponse<InventoryResponse>.SuccessResponse(
             result,
@@ -42,7 +53,17 @@ public class InventoryController : ControllerBase
         [FromBody] InventoryExportRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await _inventoryService.ExportAsync(request, cancellationToken);
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!Guid.TryParse(userIdValue, out var userId))
+        {
+            return Unauthorized(ApiResponse<object>.ErrorResponse("Invalid token."));
+        }
+
+        var result = await _inventoryService.ExportAsync(
+            userId,
+            request,
+            cancellationToken);
 
         return Ok(ApiResponse<InventoryResponse>.SuccessResponse(
             result,

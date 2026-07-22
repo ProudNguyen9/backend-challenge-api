@@ -29,6 +29,7 @@ public class CategoryService : ICategoryService
     }
 
     public async Task<CategoryResponse> CreateAsync(
+        Guid? userId,
         CreateCategoryRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -40,6 +41,7 @@ public class CategoryService : ICategoryService
         var category = _mapper.Map<Category>(normalizedRequest);
         category.IsActive = true;
         category.CreatedAt = DateTimeOffset.UtcNow;
+        category.CreatedBy = userId;
 
         var createdCategory = await _categoryRepository.AddAsync(category, cancellationToken);
 
@@ -87,6 +89,7 @@ public class CategoryService : ICategoryService
 
     public async Task<CategoryResponse?> UpdateAsync(
         Guid id,
+        Guid? userId,
         UpdateCategoryRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -106,6 +109,7 @@ public class CategoryService : ICategoryService
 
         _mapper.Map(normalizedRequest, category);
         category.UpdatedAt = DateTimeOffset.UtcNow;
+        category.UpdatedBy = userId;
 
         await _categoryRepository.UpdateAsync(category, cancellationToken);
 
@@ -114,6 +118,7 @@ public class CategoryService : ICategoryService
 
     public async Task<bool> DeleteAsync(
         Guid id,
+        Guid? userId,
         CancellationToken cancellationToken = default)
     {
         var category = await _categoryRepository.GetByIdAsync(id, cancellationToken);
@@ -130,6 +135,7 @@ public class CategoryService : ICategoryService
                 StatusCodes.Status409Conflict);
         }
 
+        category.DeletedBy = userId;
         await _categoryRepository.DeleteAsync(category, cancellationToken);
 
         return true;

@@ -189,6 +189,7 @@ public class PurchaseOrderService : IPurchaseOrderService
         order.Status = OrderStatuses.Confirmed;
         order.ConfirmedAt = DateTimeOffset.UtcNow;
         order.UpdatedAt = DateTimeOffset.UtcNow;
+        order.UpdatedBy = userId;
 
         await _purchaseOrderRepository.SaveChangesAsync(cancellationToken);
 
@@ -197,6 +198,7 @@ public class PurchaseOrderService : IPurchaseOrderService
 
     public async Task<PurchaseOrderResponse> CancelAsync(
         Guid id,
+        Guid userId,
         CancellationToken cancellationToken = default)
     {
         var order = await _purchaseOrderRepository.GetByIdAsync(id, cancellationToken);
@@ -219,6 +221,7 @@ public class PurchaseOrderService : IPurchaseOrderService
         order.Status = OrderStatuses.Cancelled;
         order.CancelledAt = DateTimeOffset.UtcNow;
         order.UpdatedAt = DateTimeOffset.UtcNow;
+        order.UpdatedBy = userId;
 
         await _purchaseOrderRepository.SaveChangesAsync(cancellationToken);
 

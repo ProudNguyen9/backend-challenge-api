@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using BackendChallenge.Api.Models.Dtos.Categories;
 using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Services.Interfaces;
@@ -24,7 +25,12 @@ public class CategoriesController : ControllerBase
         [FromBody] CreateCategoryRequest request,
         CancellationToken cancellationToken)
     {
-        var category = await _categoryService.CreateAsync(request, cancellationToken);
+        var userId = GetCurrentUserId();
+
+        var category = await _categoryService.CreateAsync(
+            userId,
+            request,
+            cancellationToken);
 
         var response = ApiResponse<CategoryResponse>.SuccessResponse(
             category,
@@ -76,7 +82,13 @@ public class CategoriesController : ControllerBase
         [FromBody] UpdateCategoryRequest request,
         CancellationToken cancellationToken)
     {
-        var category = await _categoryService.UpdateAsync(id, request, cancellationToken);
+        var userId = GetCurrentUserId();
+
+        var category = await _categoryService.UpdateAsync(
+            id,
+            userId,
+            request,
+            cancellationToken);
 
         if (category is null)
         {
@@ -96,7 +108,12 @@ public class CategoriesController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
-        var deleted = await _categoryService.DeleteAsync(id, cancellationToken);
+        var userId = GetCurrentUserId();
+
+        var deleted = await _categoryService.DeleteAsync(
+            id,
+            userId,
+            cancellationToken);
 
         if (!deleted)
         {
@@ -106,5 +123,14 @@ public class CategoriesController : ControllerBase
         return Ok(ApiResponse<object>.SuccessResponse(
             null,
             "Category deleted successfully."));
+    }
+
+    private Guid? GetCurrentUserId()
+    {
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        return Guid.TryParse(userIdValue, out var userId)
+            ? userId
+            : null;
     }
 }

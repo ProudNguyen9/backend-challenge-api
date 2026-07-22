@@ -115,7 +115,17 @@ public class SalesOrdersController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
-        var result = await _salesOrderService.CancelAsync(id, cancellationToken);
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!Guid.TryParse(userIdValue, out var userId))
+        {
+            return Unauthorized(ApiResponse<object>.ErrorResponse("Invalid token."));
+        }
+
+        var result = await _salesOrderService.CancelAsync(
+            id,
+            userId,
+            cancellationToken);
 
         return Ok(ApiResponse<SalesOrderResponse>.SuccessResponse(
             result,

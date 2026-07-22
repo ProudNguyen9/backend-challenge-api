@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using BackendChallenge.Api.Models.Dtos.Products;
 using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Services.Interfaces;
@@ -24,7 +25,12 @@ public class ProductsController : ControllerBase
         [FromBody] CreateProductRequest request,
         CancellationToken cancellationToken)
     {
-        var product = await _productService.CreateAsync(request, cancellationToken);
+        var userId = GetCurrentUserId();
+
+        var product = await _productService.CreateAsync(
+            userId,
+            request,
+            cancellationToken);
 
         var response = ApiResponse<ProductResponse>.SuccessResponse(
             product,
@@ -76,7 +82,13 @@ public class ProductsController : ControllerBase
         [FromBody] UpdateProductRequest request,
         CancellationToken cancellationToken)
     {
-        var product = await _productService.UpdateAsync(id, request, cancellationToken);
+        var userId = GetCurrentUserId();
+
+        var product = await _productService.UpdateAsync(
+            id,
+            userId,
+            request,
+            cancellationToken);
 
         if (product is null)
         {
@@ -95,7 +107,12 @@ public class ProductsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
-        var deleted = await _productService.DeleteAsync(id, cancellationToken);
+        var userId = GetCurrentUserId();
+
+        var deleted = await _productService.DeleteAsync(
+            id,
+            userId,
+            cancellationToken);
 
         if (!deleted)
         {
@@ -104,5 +121,14 @@ public class ProductsController : ControllerBase
         return Ok(ApiResponse<object>.SuccessResponse(
             null,
             "Product deleted successfully."));
+    }
+
+    private Guid? GetCurrentUserId()
+    {
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        return Guid.TryParse(userIdValue, out var userId)
+            ? userId
+            : null;
     }
 }

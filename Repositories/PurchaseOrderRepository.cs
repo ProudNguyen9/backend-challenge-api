@@ -49,6 +49,7 @@ public class PurchaseOrderRepository : IPurchaseOrderRepository
             .Include(x => x.Supplier)
             .Include(x => x.Items)
                 .ThenInclude(x => x.Product)
+            .AsNoTracking()
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(status))

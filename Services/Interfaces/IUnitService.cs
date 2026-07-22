@@ -6,6 +6,7 @@ namespace BackendChallenge.Api.Services.Interfaces;
 public interface IUnitService
 {
     Task<UnitResponse> CreateAsync(
+        Guid? userId,
         CreateUnitRequest request,
         CancellationToken cancellationToken = default);
 
@@ -19,10 +20,12 @@ public interface IUnitService
 
     Task<UnitResponse?> UpdateAsync(
         Guid id,
+        Guid? userId,
         UpdateUnitRequest request,
         CancellationToken cancellationToken = default);
 
     Task<bool> DeleteAsync(
         Guid id,
+        Guid? userId,
         CancellationToken cancellationToken = default);
 }

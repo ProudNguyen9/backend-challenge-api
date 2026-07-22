@@ -35,13 +35,49 @@ public class InventoryRepository : IInventoryRepository
                 cancellationToken);
     }
 
-    public Task<List<StockTransaction>> GetTransactionsAsync(CancellationToken cancellationToken)
+    public async Task<(List<StockTransaction> Items, int TotalItems)> GetTransactionsAsync(
+        Guid? productId,
+        string? transactionType,
+        DateTimeOffset? fromDate,
+        DateTimeOffset? toDate,
+        int page,
+        int limit,
+        CancellationToken cancellationToken)
     {
-        return _dbContext.StockTransactions
+        var query = _dbContext.StockTransactions
              .Include(x => x.Product)
              .AsNoTracking()
-             .OrderByDescending(x => x.CreatedAt)
-             .ToListAsync(cancellationToken);
+             .AsQueryable();
+
+        if (productId.HasValue)
+        {
+            query = query.Where(x => x.ProductId == productId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(transactionType))
+        {
+            query = query.Where(x => x.TransactionType == transactionType);
+        }
+
+        if (fromDate.HasValue)
+        {
+            query = query.Where(x => x.CreatedAt >= fromDate.Value);
+        }
+
+        if (toDate.HasValue)
+        {
+            query = query.Where(x => x.CreatedAt <= toDate.Value);
+        }
+
+        var totalItems = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .OrderByDescending(x => x.CreatedAt)
+            .Skip((page - 1) * limit)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalItems);
     }
 
     public Task<bool> ProductExistsAsync(Guid productId, CancellationToken cancellationToken)
@@ -54,13 +90,19 @@ public class InventoryRepository : IInventoryRepository
         return _dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task UpdateInventoryAsync(
-     Inventory inventory
+    public void ClearTrackedChanges()
+    {
+        _dbContext.ChangeTracker.Clear();
+    }
+
+    public Task UpdateInventoryAsync(
+     Inventory inventory,
+     CancellationToken cancellationToken
     )
     {
         _dbContext.Inventory.Update(inventory);
 
-
+        return Task.CompletedTask;
     }
 
 }

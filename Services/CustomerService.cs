@@ -17,17 +17,20 @@ public class CustomerService : ICustomerService
     private readonly IMapper _mapper;
     private readonly IValidator<CreateCustomerRequest> _createValidator;
     private readonly IValidator<UpdateCustomerRequest> _updateValidator;
+    private readonly ILogger<CustomerService> _logger;
 
     public CustomerService(
         ICustomerRepository customerRepository,
         IMapper mapper,
         IValidator<CreateCustomerRequest> createValidator,
-        IValidator<UpdateCustomerRequest> updateValidator)
+        IValidator<UpdateCustomerRequest> updateValidator,
+        ILogger<CustomerService> logger)
     {
         _customerRepository = customerRepository;
         _mapper = mapper;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
+        _logger = logger;
     }
 
     public async Task<CustomerResponse> CreateAsync(
@@ -99,6 +102,12 @@ public class CustomerService : ICustomerService
                 "Customer code, phone or email already exists.",
                 StatusCodes.Status409Conflict);
         }
+
+        _logger.LogInformation(
+            "Customer {CustomerId} created by user {UserId} with code {CustomerCode}.",
+            createdCustomer.Id,
+            userId,
+            createdCustomer.Code);
 
         return _mapper.Map<CustomerResponse>(createdCustomer);
     }
@@ -222,6 +231,11 @@ public class CustomerService : ICustomerService
                 StatusCodes.Status409Conflict);
         }
 
+        _logger.LogInformation(
+            "Customer {CustomerId} updated by user {UserId}.",
+            customer.Id,
+            userId);
+
         return _mapper.Map<CustomerResponse>(customer);
     }
 
@@ -243,6 +257,11 @@ public class CustomerService : ICustomerService
 
         customer.DeletedBy = userId;
         await _customerRepository.DeleteAsync(customer, cancellationToken);
+
+        _logger.LogInformation(
+            "Customer {CustomerId} deleted by user {UserId}.",
+            customer.Id,
+            userId);
 
         return true;
     }

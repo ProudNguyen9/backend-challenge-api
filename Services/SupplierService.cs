@@ -17,17 +17,20 @@ public class SupplierService : ISupplierService
     private readonly IMapper _mapper;
     private readonly IValidator<CreateSupplierRequest> _createValidator;
     private readonly IValidator<UpdateSupplierRequest> _updateValidator;
+    private readonly ILogger<SupplierService> _logger;
 
     public SupplierService(
         ISupplierRepository supplierRepository,
         IMapper mapper,
         IValidator<CreateSupplierRequest> createValidator,
-        IValidator<UpdateSupplierRequest> updateValidator)
+        IValidator<UpdateSupplierRequest> updateValidator,
+        ILogger<SupplierService> logger)
     {
         _supplierRepository = supplierRepository;
         _mapper = mapper;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
+        _logger = logger;
     }
 
     public async Task<SupplierResponse> CreateAsync(
@@ -62,6 +65,12 @@ public class SupplierService : ISupplierService
                 "Supplier code, phone or email already exists.",
                 StatusCodes.Status409Conflict);
         }
+
+        _logger.LogInformation(
+            "Supplier {SupplierId} created by user {UserId} with code {SupplierCode}.",
+            createdSupplier.Id,
+            userId,
+            createdSupplier.Code);
 
         return _mapper.Map<SupplierResponse>(createdSupplier);
     }
@@ -149,6 +158,11 @@ public class SupplierService : ISupplierService
                 StatusCodes.Status409Conflict);
         }
 
+        _logger.LogInformation(
+            "Supplier {SupplierId} updated by user {UserId}.",
+            supplier.Id,
+            userId);
+
         return _mapper.Map<SupplierResponse>(supplier);
     }
 
@@ -176,6 +190,11 @@ public class SupplierService : ISupplierService
 
         supplier.DeletedBy = userId;
         await _supplierRepository.DeleteAsync(supplier, cancellationToken);
+
+        _logger.LogInformation(
+            "Supplier {SupplierId} deleted by user {UserId}.",
+            supplier.Id,
+            userId);
 
         return true;
     }

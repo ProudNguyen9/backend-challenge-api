@@ -2,9 +2,12 @@ using BackendChallenge.Api.Exceptions;
 using BackendChallenge.Api.Models.Constants;
 using BackendChallenge.Api.Models.Dtos.Inventory;
 using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace BackendChallenge.Api.Services;
 
@@ -13,12 +16,18 @@ public class InventoryService : IInventoryService
     private readonly IInventoryRepository _inventoryRepository;
     private readonly IValidator<InventoryImportRequest> _importValidator;
     private readonly IValidator<InventoryExportRequest> _exportValidator;
-    public InventoryService(IInventoryRepository inventoryRepository, IValidator<InventoryImportRequest> importValidator,
-        IValidator<InventoryExportRequest> exportValidator)
+    private readonly ILogger<InventoryService> _logger;
+
+    public InventoryService(
+        IInventoryRepository inventoryRepository,
+        IValidator<InventoryImportRequest> importValidator,
+        IValidator<InventoryExportRequest> exportValidator,
+        ILogger<InventoryService> logger)
     {
         _inventoryRepository = inventoryRepository;
         _importValidator = importValidator;
         _exportValidator = exportValidator;
+        _logger = logger;
     }
 
     public async Task<InventoryResponse> ImportAsync(
@@ -34,10 +43,104 @@ public class InventoryService : IInventoryService
             throw new AppException("Product not found.", StatusCodes.Status404NotFound);
         }
 
+        try
+        {
+            return await ImportInternalAsync(userId, request, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        {
+            _logger.LogWarning(
+                ex,
+                "Inventory import concurrency conflict detected for product {ProductId} by user {UserId}. Retrying as quantity update.",
+                request.ProductId,
+                userId);
+
+            _inventoryRepository.ClearTrackedChanges();
+            return await RetryImportAfterUniqueConflictAsync(userId, request, cancellationToken);
+        }
+    }
+
+    private async Task<InventoryResponse> ImportInternalAsync(
+        Guid userId,
+        InventoryImportRequest request,
+        CancellationToken cancellationToken)
+    {
         var inventory = await _inventoryRepository.GetByProductIdAsync(request.ProductId, cancellationToken);
         var quantityBefore = inventory?.Quantity ?? 0;
         var quantityAfter = quantityBefore + request.Quantity;
 
+        await ApplyImportAsync(
+            inventory,
+            userId,
+            request,
+            quantityBefore,
+            quantityAfter,
+            cancellationToken);
+
+        _logger.LogInformation(
+            "Inventory imported for product {ProductId} by user {UserId}. QuantityBefore={QuantityBefore}, Quantity={Quantity}, QuantityAfter={QuantityAfter}.",
+            request.ProductId,
+            userId,
+            quantityBefore,
+            request.Quantity,
+            quantityAfter);
+
+        return new InventoryResponse
+        {
+            ProductId = request.ProductId,
+            Quantity = quantityAfter,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+    }
+
+    private async Task<InventoryResponse> RetryImportAfterUniqueConflictAsync(
+        Guid userId,
+        InventoryImportRequest request,
+        CancellationToken cancellationToken)
+    {
+        var inventory = await _inventoryRepository.GetByProductIdAsync(request.ProductId, cancellationToken);
+        if (inventory is null)
+        {
+            throw new AppException(
+                "Inventory import failed due to a concurrency conflict. Please retry.",
+                StatusCodes.Status409Conflict);
+        }
+
+        var quantityBefore = inventory.Quantity;
+        var quantityAfter = quantityBefore + request.Quantity;
+
+        await ApplyImportAsync(
+            inventory,
+            userId,
+            request,
+            quantityBefore,
+            quantityAfter,
+            cancellationToken);
+
+        _logger.LogInformation(
+            "Inventory import retry completed for product {ProductId} by user {UserId}. QuantityBefore={QuantityBefore}, Quantity={Quantity}, QuantityAfter={QuantityAfter}.",
+            request.ProductId,
+            userId,
+            quantityBefore,
+            request.Quantity,
+            quantityAfter);
+
+        return new InventoryResponse
+        {
+            ProductId = inventory.ProductId,
+            Quantity = inventory.Quantity,
+            UpdatedAt = inventory.UpdatedAt
+        };
+    }
+
+    private async Task ApplyImportAsync(
+        Inventory? inventory,
+        Guid userId,
+        InventoryImportRequest request,
+        decimal quantityBefore,
+        decimal quantityAfter,
+        CancellationToken cancellationToken)
+    {
         if (inventory is null)
         {
             inventory = new Inventory
@@ -53,7 +156,7 @@ public class InventoryService : IInventoryService
         {
             inventory.Quantity = quantityAfter;
             inventory.UpdatedAt = DateTimeOffset.UtcNow;
-            await _inventoryRepository.UpdateInventoryAsync(inventory);
+            await _inventoryRepository.UpdateInventoryAsync(inventory, cancellationToken);
         }
 
         await _inventoryRepository.AddTransactionAsync(new StockTransaction
@@ -68,13 +171,6 @@ public class InventoryService : IInventoryService
         }, cancellationToken);
 
         await _inventoryRepository.SaveChangesAsync(cancellationToken);
-
-        return new InventoryResponse
-        {
-            ProductId = inventory.ProductId,
-            Quantity = inventory.Quantity,
-            UpdatedAt = inventory.UpdatedAt
-        };
     }
 
     public async Task<InventoryResponse> ExportAsync(
@@ -107,7 +203,7 @@ public class InventoryService : IInventoryService
         inventory.Quantity = quantityAfter;
         inventory.UpdatedAt = DateTimeOffset.UtcNow;
 
-        await _inventoryRepository.UpdateInventoryAsync(inventory);
+        await _inventoryRepository.UpdateInventoryAsync(inventory, cancellationToken);
 
         await _inventoryRepository.AddTransactionAsync(new StockTransaction
         {
@@ -121,6 +217,14 @@ public class InventoryService : IInventoryService
         }, cancellationToken);
 
         await _inventoryRepository.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation(
+            "Inventory exported for product {ProductId} by user {UserId}. QuantityBefore={QuantityBefore}, Quantity={Quantity}, QuantityAfter={QuantityAfter}.",
+            request.ProductId,
+            userId,
+            quantityBefore,
+            request.Quantity,
+            quantityAfter);
 
         return new InventoryResponse
         {
@@ -159,12 +263,24 @@ public class InventoryService : IInventoryService
         };
     }
 
-    public async Task<List<StockTransactionResponse>> GetTransactionsAsync(
+    public async Task<PagedResponse<StockTransactionResponse>> GetTransactionsAsync(
+        StockTransactionQueryRequest request,
         CancellationToken cancellationToken = default)
     {
-        var transactions = await _inventoryRepository.GetTransactionsAsync(cancellationToken);
+        var page = request.Page < 1 ? 1 : request.Page;
+        var limit = request.Limit < 1 ? 10 : request.Limit;
+        var transactionType = NormalizeTransactionType(request.TransactionType);
 
-        return transactions.Select(x => new StockTransactionResponse
+        var (transactions, totalItems) = await _inventoryRepository.GetTransactionsAsync(
+            request.ProductId,
+            transactionType,
+            request.FromDate,
+            request.ToDate,
+            page,
+            limit,
+            cancellationToken);
+
+        var items = transactions.Select(x => new StockTransactionResponse
         {
             Id = x.Id,
             ProductId = x.ProductId,
@@ -175,5 +291,42 @@ public class InventoryService : IInventoryService
             Reason = x.Reason,
             CreatedAt = x.CreatedAt
         }).ToList();
+
+        var totalPages = (int)Math.Ceiling(totalItems / (double)limit);
+
+        return new PagedResponse<StockTransactionResponse>
+        {
+            Items = items,
+            Page = page,
+            Limit = limit,
+            TotalItems = totalItems,
+            TotalPages = totalPages,
+            HasNextPage = page < totalPages,
+            HasPreviousPage = page > 1
+        };
+    }
+
+    private static string? NormalizeTransactionType(string? transactionType)
+    {
+        if (string.IsNullOrWhiteSpace(transactionType))
+        {
+            return null;
+        }
+
+        var normalizedType = transactionType.Trim().ToUpperInvariant();
+        if (!StockTransactionTypes.All.Contains(normalizedType))
+        {
+            throw new AppException(
+                "Transaction type is invalid.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        return normalizedType;
+    }
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException exception)
+    {
+        return exception.InnerException is PostgresException postgresException
+            && postgresException.SqlState == PostgresErrorCodes.UniqueViolation;
     }
 }

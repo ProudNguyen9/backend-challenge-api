@@ -90,12 +90,14 @@ public class InventoryController : ControllerBase
 
     [HttpGet("transactions")]
     [Authorize(Policy = "CanViewInventory")]
-    [ProducesResponseType(typeof(ApiResponse<List<StockTransactionResponse>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetTransactionsAsync(CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(ApiResponse<PagedResponse<StockTransactionResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetTransactionsAsync(
+        [FromQuery] StockTransactionQueryRequest request,
+        CancellationToken cancellationToken)
     {
-        var result = await _inventoryService.GetTransactionsAsync(cancellationToken);
+        var result = await _inventoryService.GetTransactionsAsync(request, cancellationToken);
 
-        return Ok(ApiResponse<List<StockTransactionResponse>>.SuccessResponse(
+        return Ok(ApiResponse<PagedResponse<StockTransactionResponse>>.SuccessResponse(
             result,
             "Transactions retrieved successfully."));
     }

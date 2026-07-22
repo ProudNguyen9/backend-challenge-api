@@ -53,7 +53,7 @@ public class InventoryService : IInventoryService
         {
             inventory.Quantity = quantityAfter;
             inventory.UpdatedAt = DateTimeOffset.UtcNow;
-            await _inventoryRepository.UpdateInventoryAsync(inventory, cancellationToken);
+            await _inventoryRepository.UpdateInventoryAsync(inventory);
         }
 
         await _inventoryRepository.AddTransactionAsync(new StockTransaction
@@ -107,7 +107,7 @@ public class InventoryService : IInventoryService
         inventory.Quantity = quantityAfter;
         inventory.UpdatedAt = DateTimeOffset.UtcNow;
 
-        await _inventoryRepository.UpdateInventoryAsync(inventory, cancellationToken);
+        await _inventoryRepository.UpdateInventoryAsync(inventory);
 
         await _inventoryRepository.AddTransactionAsync(new StockTransaction
         {

@@ -55,12 +55,12 @@ public class InventoryRepository : IInventoryRepository
     }
 
     public async Task UpdateInventoryAsync(
-     Inventory inventory,
-     CancellationToken cancellationToken)
+     Inventory inventory
+    )
     {
         _dbContext.Inventory.Update(inventory);
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+
     }
 
 }

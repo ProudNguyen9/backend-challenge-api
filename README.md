@@ -93,8 +93,8 @@ Expected Response:
 ## Git Workflow
 
 - Create a feature branch for each challenge.
-- Open a Pull Request into the `main` branch.
-- Do not push directly to `main` .
+- Open a Pull Request into the `develop` branch.
+- Do not push directly to `main` or `develop`.
 
 Example branch:
 

@@ -1,44 +1,32 @@
-using System;
+using System.Security.Claims;
 using System.Text;
-using AutoMapper;
 using BackendChallenge.Api.Data;
 using BackendChallenge.Api.Middlewares;
+using BackendChallenge.Api.Models.Dtos.Auth;
+using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Profiles;
 using BackendChallenge.Api.Repositories;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services;
+using BackendChallenge.Api.Services.Auth;
 using BackendChallenge.Api.Services.Interfaces;
-using BackendChallenge.Api.Profiles;
+using DotNetEnv;
 using FluentValidation;
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.OpenApi.Models;
-using Microsoft.IdentityModel.Tokens;
-using BackendChallenge.Api.Models.Dtos.Inventory;
-using BackendChallenge.Api.Models.Dtos.Auth;
-using BackendChallenge.Api.Validators.Inventory;
 using Microsoft.AspNetCore.Identity;
-using BackendChallenge.Api.Models.Entities;
-using BackendChallenge.Api.Services.Auth;
-using DotNetEnv;
-using BackendChallenge.Api.Models.Dtos.PurchaseOrders;
-using BackendChallenge.Api.Validators.PurchaseOrders;
-using System.Security.Claims;
-
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
 Env.Load();
 builder.Configuration.AddEnvironmentVariables();
-// Add services to the container.
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-// Add services to the container.
-builder.Services.AddControllers();
 
-// Required for Swagger to discover API endpoints.
+builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
-// Configure Swagger/OpenAPI.
+
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo
@@ -73,27 +61,34 @@ builder.Services.AddSwaggerGen(options =>
         }
     });
 });
-var connectionString = builder.Configuration.GetConnectionString(
-    "DefaultConnection"
-);
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 
 if (string.IsNullOrWhiteSpace(connectionString))
 {
-    throw new InvalidOperationException(
-        "Connection string 'DefaultConnection' is not configured."
-    );
+    throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
 }
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-     options.UseNpgsql(connectionString));
+    options.UseNpgsql(connectionString));
+
 builder.Services.AddAutoMapper(typeof(CustomerProfile).Assembly);
+
 builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<ISupplierRepository, SupplierRepository>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IUnitRepository, UnitRepository>();
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
+builder.Services.AddScoped<IInventoryRepository, InventoryRepository>();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IPurchaseOrderRepository, PurchaseOrderRepository>();
+builder.Services.AddScoped<ISalesOrderRepository, SalesOrderRepository>();
+builder.Services.AddScoped<IRoleRepository, RoleRepository>();
 
 builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<ISupplierService, SupplierService>();
@@ -101,22 +96,13 @@ builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IUnitService, UnitService>();
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
-builder.Services.AddScoped<IInventoryRepository, InventoryRepository>();
-builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
-builder.Services.AddScoped<IPurchaseOrderRepository, PurchaseOrderRepository>();
-builder.Services.AddScoped<ISalesOrderRepository, SalesOrderRepository>();
 builder.Services.AddScoped<ISalesOrderService, SalesOrderService>();
 builder.Services.AddScoped<IRoleService, RoleService>();
-builder.Services.AddScoped<IRoleRepository, RoleRepository>();
-builder.Services.AddScoped<IValidator<InventoryImportRequest>, InventoryImportRequestValidator>();
-builder.Services.AddScoped<IValidator<InventoryExportRequest>, InventoryExportRequestValidator>();
-builder.Services.AddScoped<IValidator<CreatePurchaseOrderRequest>, CreatePurchaseOrderRequestValidator>();
-builder.Services.AddScoped<IValidator<CreatePurchaseOrderItemRequest>, CreatePurchaseOrderItemRequestValidator>();
-
 
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
+
 var jwtKey = builder.Configuration["Jwt:Key"];
 var jwtIssuer = builder.Configuration["Jwt:Issuer"];
 var jwtAudience = builder.Configuration["Jwt:Audience"];
@@ -144,12 +130,9 @@ builder.Services
             ValidateIssuerSigningKey = true,
             ValidIssuer = jwtIssuer,
             ValidAudience = jwtAudience,
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(jwtKey)
-            ),
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
             NameClaimType = ClaimTypes.Name,
             RoleClaimType = ClaimTypes.Role,
-
             ClockSkew = TimeSpan.Zero
         };
     });
@@ -177,7 +160,6 @@ builder.Services.AddAuthorization(options =>
 
 var app = builder.Build();
 
-// Enable Swagger in development environment.
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -201,4 +183,3 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
-

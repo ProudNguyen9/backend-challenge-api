@@ -124,6 +124,26 @@ public class ProductRepository : IProductRepository
         await _dbContext.Entry(product).Reference(x => x.Unit).LoadAsync(cancellationToken);
     }
 
+    public async Task<bool> HasTransactionsAsync(
+        Guid productId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Inventory.AnyAsync(x => x.ProductId == productId, cancellationToken) ||
+            await _dbContext.PurchaseOrderItems.AnyAsync(x => x.ProductId == productId, cancellationToken) ||
+            await _dbContext.SalesOrderItems.AnyAsync(x => x.ProductId == productId, cancellationToken) ||
+            await _dbContext.StockTransactions.AnyAsync(x => x.ProductId == productId, cancellationToken);
+    }
+
+    public async Task DeactivateAsync(
+        Product product,
+        CancellationToken cancellationToken = default)
+    {
+        product.IsActive = false;
+        product.UpdatedAt = DateTimeOffset.UtcNow;
+        _dbContext.Products.Update(product);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task DeleteAsync(
         Product product,
         CancellationToken cancellationToken = default)

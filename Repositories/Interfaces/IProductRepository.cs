@@ -38,6 +38,14 @@ public interface IProductRepository
         Product product,
         CancellationToken cancellationToken = default);
 
+    Task<bool> HasTransactionsAsync(
+        Guid productId,
+        CancellationToken cancellationToken = default);
+
+    Task DeactivateAsync(
+        Product product,
+        CancellationToken cancellationToken = default);
+
     Task DeleteAsync(
         Product product,
         CancellationToken cancellationToken = default);

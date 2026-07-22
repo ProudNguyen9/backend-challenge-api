@@ -127,7 +127,15 @@ public class ProductService : IProductService
             return false;
         }
 
-        await _productRepository.DeleteAsync(product, cancellationToken);
+        var hasTransactions = await _productRepository.HasTransactionsAsync(id, cancellationToken);
+        if (hasTransactions)
+        {
+            await _productRepository.DeactivateAsync(product, cancellationToken);
+        }
+        else
+        {
+            await _productRepository.DeleteAsync(product, cancellationToken);
+        }
 
         return true;
     }

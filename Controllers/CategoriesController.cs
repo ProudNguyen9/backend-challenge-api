@@ -37,12 +37,14 @@ public class CategoriesController : ControllerBase
     }
 
     [HttpGet]
-    [ProducesResponseType(typeof(ApiResponse<List<CategoryResponse>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAllAsync(CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(ApiResponse<PagedResponse<CategoryResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAllAsync(
+        [FromQuery] CategoryQueryRequest request,
+        CancellationToken cancellationToken)
     {
-        var categories = await _categoryService.GetAllAsync(cancellationToken);
+        var categories = await _categoryService.GetAllAsync(request, cancellationToken);
 
-        return Ok(ApiResponse<List<CategoryResponse>>.SuccessResponse(
+        return Ok(ApiResponse<PagedResponse<CategoryResponse>>.SuccessResponse(
             categories,
             "Categories retrieved successfully."));
     }

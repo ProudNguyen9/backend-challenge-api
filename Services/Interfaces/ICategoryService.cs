@@ -1,4 +1,5 @@
 using BackendChallenge.Api.Models.Dtos.Categories;
+using BackendChallenge.Api.Models.Responses;
 
 namespace BackendChallenge.Api.Services.Interfaces;
 
@@ -8,7 +9,8 @@ public interface ICategoryService
         CreateCategoryRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<List<CategoryResponse>> GetAllAsync(
+    Task<PagedResponse<CategoryResponse>> GetAllAsync(
+        CategoryQueryRequest request,
         CancellationToken cancellationToken = default);
 
     Task<CategoryResponse?> GetByIdAsync(

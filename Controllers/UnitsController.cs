@@ -37,12 +37,14 @@ public class UnitsController : ControllerBase
     }
 
     [HttpGet]
-    [ProducesResponseType(typeof(ApiResponse<List<UnitResponse>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAllAsync(CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(ApiResponse<PagedResponse<UnitResponse>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAllAsync(
+        [FromQuery] UnitQueryRequest request,
+        CancellationToken cancellationToken)
     {
-        var units = await _unitService.GetAllAsync(cancellationToken);
+        var units = await _unitService.GetAllAsync(request, cancellationToken);
 
-        return Ok(ApiResponse<List<UnitResponse>>.SuccessResponse(
+        return Ok(ApiResponse<PagedResponse<UnitResponse>>.SuccessResponse(
             units,
             "Units retrieved successfully."));
     }

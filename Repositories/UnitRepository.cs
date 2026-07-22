@@ -60,6 +60,35 @@ public class UnitRepository : IUnitRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<(List<Unit> Items, int TotalItems)> GetPagedAsync(
+        string? search,
+        int page,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.Units
+            .Where(x => !x.IsDeleted)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var normalizedSearch = search.Trim();
+            query = query.Where(x =>
+                x.Name.Contains(normalizedSearch) ||
+                x.Symbol.Contains(normalizedSearch));
+        }
+
+        var totalItems = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .OrderByDescending(x => x.CreatedAt)
+            .Skip((page - 1) * limit)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalItems);
+    }
+
     public async Task UpdateAsync(
         Unit unit,
         CancellationToken cancellationToken = default)

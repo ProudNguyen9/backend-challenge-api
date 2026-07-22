@@ -23,6 +23,12 @@ public interface IUnitRepository
     Task<List<Unit>> GetAllAsync(
         CancellationToken cancellationToken = default);
 
+    Task<(List<Unit> Items, int TotalItems)> GetPagedAsync(
+        string? search,
+        int page,
+        int limit,
+        CancellationToken cancellationToken = default);
+
     Task UpdateAsync(
         Unit unit,
         CancellationToken cancellationToken = default);

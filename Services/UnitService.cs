@@ -2,6 +2,7 @@ using AutoMapper;
 using BackendChallenge.Api.Exceptions;
 using BackendChallenge.Api.Models.Dtos.Units;
 using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
 using FluentValidation;
@@ -46,12 +47,32 @@ public class UnitService : IUnitService
         return _mapper.Map<UnitResponse>(createdUnit);
     }
 
-    public async Task<List<UnitResponse>> GetAllAsync(
+    public async Task<PagedResponse<UnitResponse>> GetAllAsync(
+        UnitQueryRequest request,
         CancellationToken cancellationToken = default)
     {
-        var units = await _unitRepository.GetAllAsync(cancellationToken);
+        var page = request.Page < 1 ? 1 : request.Page;
+        var limit = request.Limit < 1 ? 10 : request.Limit;
 
-        return _mapper.Map<List<UnitResponse>>(units);
+        var (units, totalItems) = await _unitRepository.GetPagedAsync(
+            request.Search,
+            page,
+            limit,
+            cancellationToken);
+
+        var items = _mapper.Map<List<UnitResponse>>(units);
+        var totalPages = (int)Math.Ceiling(totalItems / (double)limit);
+
+        return new PagedResponse<UnitResponse>
+        {
+            Items = items,
+            Page = page,
+            Limit = limit,
+            TotalItems = totalItems,
+            TotalPages = totalPages,
+            HasNextPage = page < totalPages,
+            HasPreviousPage = page > 1
+        };
     }
 
     public async Task<UnitResponse?> GetByIdAsync(

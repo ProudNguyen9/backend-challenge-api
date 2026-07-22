@@ -19,6 +19,12 @@ public interface ICategoryRepository
     Task<List<Category>> GetAllAsync(
         CancellationToken cancellationToken = default);
 
+    Task<(List<Category> Items, int TotalItems)> GetPagedAsync(
+        string? search,
+        int page,
+        int limit,
+        CancellationToken cancellationToken = default);
+
     Task UpdateAsync(
         Category category,
         CancellationToken cancellationToken = default);

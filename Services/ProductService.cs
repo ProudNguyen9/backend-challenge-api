@@ -6,6 +6,8 @@ using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace BackendChallenge.Api.Services;
 
@@ -43,7 +45,18 @@ public class ProductService : IProductService
         product.IsActive = true;
         product.CreatedAt = DateTimeOffset.UtcNow;
 
-        var createdProduct = await _productRepository.AddAsync(product, cancellationToken);
+        Product createdProduct;
+
+        try
+        {
+            createdProduct = await _productRepository.AddAsync(product, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        {
+            throw new AppException(
+                "SKU already exists.",
+                StatusCodes.Status409Conflict);
+        }
 
         return _mapper.Map<ProductResponse>(createdProduct);
     }
@@ -112,7 +125,16 @@ public class ProductService : IProductService
         _mapper.Map(normalizedRequest, product);
         product.UpdatedAt = DateTimeOffset.UtcNow;
 
-        await _productRepository.UpdateAsync(product, cancellationToken);
+        try
+        {
+            await _productRepository.UpdateAsync(product, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        {
+            throw new AppException(
+                "SKU already exists.",
+                StatusCodes.Status409Conflict);
+        }
 
         return _mapper.Map<ProductResponse>(product);
     }
@@ -219,5 +241,11 @@ public class ProductService : IProductService
             MinimumStock = request.MinimumStock,
             IsActive = request.IsActive
         };
+    }
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException exception)
+    {
+        return exception.InnerException is PostgresException postgresException
+            && postgresException.SqlState == PostgresErrorCodes.UniqueViolation;
     }
 }

@@ -2,6 +2,7 @@ using AutoMapper;
 using BackendChallenge.Api.Exceptions;
 using BackendChallenge.Api.Models.Dtos.Categories;
 using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
 using FluentValidation;
@@ -45,12 +46,32 @@ public class CategoryService : ICategoryService
         return _mapper.Map<CategoryResponse>(createdCategory);
     }
 
-    public async Task<List<CategoryResponse>> GetAllAsync(
+    public async Task<PagedResponse<CategoryResponse>> GetAllAsync(
+        CategoryQueryRequest request,
         CancellationToken cancellationToken = default)
     {
-        var categories = await _categoryRepository.GetAllAsync(cancellationToken);
+        var page = request.Page < 1 ? 1 : request.Page;
+        var limit = request.Limit < 1 ? 10 : request.Limit;
 
-        return _mapper.Map<List<CategoryResponse>>(categories);
+        var (categories, totalItems) = await _categoryRepository.GetPagedAsync(
+            request.Search,
+            page,
+            limit,
+            cancellationToken);
+
+        var items = _mapper.Map<List<CategoryResponse>>(categories);
+        var totalPages = (int)Math.Ceiling(totalItems / (double)limit);
+
+        return new PagedResponse<CategoryResponse>
+        {
+            Items = items,
+            Page = page,
+            Limit = limit,
+            TotalItems = totalItems,
+            TotalPages = totalPages,
+            HasNextPage = page < totalPages,
+            HasPreviousPage = page > 1
+        };
     }
 
     public async Task<CategoryResponse?> GetByIdAsync(

@@ -39,8 +39,10 @@ public sealed class AuthService : IAuthService
 
         if (emailExists)
         {
-            throw new InvalidOperationException(
-                "Email is already registered.");
+            throw new AppException(
+                "Email is already registered.",
+                StatusCodes.Status409Conflict
+                );
         }
 
         var user = new User
@@ -229,5 +231,5 @@ public sealed class AuthService : IAuthService
         };
     }
 
-   
+
 }

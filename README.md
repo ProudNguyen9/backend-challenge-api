@@ -216,3 +216,13 @@ Attempting to cancel a confirmed sales order returns `400 Bad Request` with the 
 ```text
 Confirmed sales order cannot be cancelled.
 ```
+
+### 3. Demo Rollback Case
+
+To demonstrate rollback, temporarily throw an exception after inventory or payment has been changed but before `CommitAsync()`.
+
+Example:
+
+```csharp
+throw new Exception("Demo rollback");
+```

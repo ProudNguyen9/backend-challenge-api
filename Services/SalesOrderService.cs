@@ -360,6 +360,8 @@ public class SalesOrderService : ISalesOrderService
             order.UpdatedBy = userId;
 
             await _salesOrderRepository.SaveChangesAsync(cancellationToken);
+            //test case test transaction
+            //throw new Exception("Demo rollback");
             await transaction.CommitAsync(cancellationToken);
 
             return new SalesOrderPaymentResponse

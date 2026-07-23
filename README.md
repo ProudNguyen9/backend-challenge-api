@@ -204,3 +204,15 @@ Attempting to cancel a confirmed purchase order returns `400 Bad Request` with t
 `Confirmed purchase order cannot be cancelled.`
 
 If business requirements later allow cancelling confirmed purchase orders, the system must implement inventory reversal and corresponding stock transaction logs inside a database transaction.
+
+## Sales Order Cancellation Rule
+
+A sales order can only be cancelled while it is still in `DRAFT` status.
+
+Once a sales order is confirmed, the system deducts the ordered quantities from inventory and creates stock transaction records. Therefore, cancelling a confirmed sales order is blocked by design because the current business rule does not support automatic inventory reversal for confirmed sales orders.
+
+Attempting to cancel a confirmed sales order returns `400 Bad Request` with the message:
+
+```text
+Confirmed sales order cannot be cancelled.
+```

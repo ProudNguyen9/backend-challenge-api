@@ -15,9 +15,15 @@ public class CreateSalesOrderRequestValidator : AbstractValidator<CreateSalesOrd
             .When(x => !string.IsNullOrWhiteSpace(x.Note));
 
         RuleFor(x => x.Items)
-            .NotNull().WithMessage("Sales order items are required.")
-            .Must(items => items.Count > 0)
-            .WithMessage("Sales order must have at least one item.");
+            .NotEmpty().WithMessage("Sales order must have at least one item.");
+
+        RuleFor(x => x.Items)
+            .Must(items => items
+                .Select(item => item.ProductId)
+                .Distinct()
+                .Count() == items.Count)
+            .WithMessage("Sales order must not contain duplicate products.")
+            .When(x => x.Items is not null && x.Items.Count > 0);
 
         RuleForEach(x => x.Items)
             .SetValidator(new CreateSalesOrderItemRequestValidator());

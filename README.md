@@ -270,6 +270,23 @@ Role-based policies are mapped as follows:
 | `CanViewAccounting` | `ADMIN`, `ACCOUNTANT` | Sales order payment APIs and accounting/reporting APIs |
 | `CanViewRoles` | `ADMIN`, `MANAGER`, `STAFF`, `ACCOUNTANT` | `GET /api/roles` |
 
+### Role-based Authorization Test Cases
+
+Use the seeded admin account to assign roles to test users, then log in as each user and verify the following role-based access rules.
+
+| Role | Test action | Expected result |
+| --- | --- | --- |
+| `ADMIN` | Call role assignment APIs: `POST /api/users/{id}/roles`, `PUT /api/users/{id}/roles`, `DELETE /api/users/{id}/roles` | Success because `ADMIN` has full role management permission |
+| `ADMIN` | Create sales order, manage inventory, approve orders, and access payment APIs | Success because `ADMIN` is allowed by all main role-based policies |
+| `MANAGER` | Confirm or cancel sales orders and purchase orders | Success because `MANAGER` is allowed by `CanApproveOrders` |
+| `MANAGER` | Call role assignment APIs | `403 Forbidden` because `MANAGER` is not allowed by `AdminOnly` |
+| `STAFF` | Create a sales order | Success because `STAFF` is allowed by `CanCreateSalesOrder` |
+| `STAFF` | Import inventory or export inventory | Success because `STAFF` is allowed by `CanManageInventory` |
+| `STAFF` | Confirm or cancel sales orders and purchase orders | `403 Forbidden` because `STAFF` is not allowed by `CanApproveOrders` |
+| `ACCOUNTANT` | View or create sales order payments | Success because `ACCOUNTANT` is allowed by `CanViewAccounting` |
+| `ACCOUNTANT` | Create sales orders or manage inventory | `403 Forbidden` because `ACCOUNTANT` is not allowed by `CanCreateSalesOrder` or `CanManageInventory` |
+| User without role | Call any API protected by a role-based policy | `403 Forbidden` because the access token does not contain any role claim |
+
 ## Purchase Order Cancellation Rule
 
 A purchase order can only be cancelled while it is still in `DRAFT` status.

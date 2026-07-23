@@ -31,6 +31,7 @@ public class PurchaseOrderRepository : IPurchaseOrderRepository
     public Task<PurchaseOrder?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         return _dbContext.PurchaseOrders
+            .AsNoTracking()
             .Include(x => x.Supplier)
             .Include(x => x.Items)
                 .ThenInclude(x => x.Product)
@@ -81,17 +82,17 @@ public class PurchaseOrderRepository : IPurchaseOrderRepository
     public Task<PurchaseOrder?> GetByIdForUpdateAsync(
     Guid id,
     CancellationToken cancellationToken = default)
-{
-    return _dbContext.PurchaseOrders
-        .FromSqlInterpolated($@"
+    {
+        return _dbContext.PurchaseOrders
+            .FromSqlInterpolated($@"
             SELECT *
             FROM ""PurchaseOrders""
             WHERE ""Id"" = {id}
             FOR UPDATE")
-        .Include(x => x.Items)
-        .Include(x => x.Supplier)
-        .FirstOrDefaultAsync(cancellationToken);
-}
+            .Include(x => x.Items)
+            .Include(x => x.Supplier)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
 
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)

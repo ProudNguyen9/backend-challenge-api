@@ -84,6 +84,7 @@ public class SalesOrderRepository : ISalesOrderRepository
     public Task<SalesOrder?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         return _dbContext.SalesOrders
+            .AsNoTracking()
             .Include(x => x.Customer)
             .Include(x => x.Items)
                 .ThenInclude(x => x.Product)
@@ -159,6 +160,7 @@ public class SalesOrderRepository : ISalesOrderRepository
     public Task<SalesOrder?> GetByIdWithPaymentsAsync(Guid id, CancellationToken cancellationToken)
     {
         return _dbContext.SalesOrders
+            .AsNoTracking()
             .Include(x => x.Payments)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     }

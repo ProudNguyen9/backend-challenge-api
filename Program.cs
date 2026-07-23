@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text;
 using BackendChallenge.Api.Data;
 using BackendChallenge.Api.Middlewares;
+using BackendChallenge.Api.Models.Constants;
 using BackendChallenge.Api.Models.Dtos.Auth;
 using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Profiles;
@@ -10,6 +11,7 @@ using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services;
 using BackendChallenge.Api.Services.Auth;
 using BackendChallenge.Api.Services.Interfaces;
+using BackendChallenge.Api.Swagger;
 using DotNetEnv;
 using FluentValidation;
 using FluentValidation.AspNetCore;
@@ -60,6 +62,8 @@ builder.Services.AddSwaggerGen(options =>
             Array.Empty<string>()
         }
     });
+
+    options.SchemaFilter<AssignRoleRequestSchemaFilter>();
 });
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -140,22 +144,25 @@ builder.Services
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("AdminOnly", policy =>
-        policy.RequireRole("ADMIN"));
+        policy.RequireRole(RoleNames.Admin));
 
     options.AddPolicy("CanApproveOrders", policy =>
-        policy.RequireRole("ADMIN", "MANAGER"));
+        policy.RequireRole(RoleNames.Admin, RoleNames.Manager));
 
     options.AddPolicy("CanCreateSalesOrder", policy =>
-        policy.RequireRole("ADMIN", "STAFF"));
+        policy.RequireRole(RoleNames.Admin, RoleNames.Staff));
 
     options.AddPolicy("CanManageInventory", policy =>
-        policy.RequireRole("ADMIN", "STAFF"));
+        policy.RequireRole(RoleNames.Admin, RoleNames.Staff));
 
     options.AddPolicy("CanViewInventory", policy =>
-        policy.RequireRole("ADMIN", "STAFF"));
+        policy.RequireRole(RoleNames.Admin, RoleNames.Staff));
 
     options.AddPolicy("CanViewAccounting", policy =>
-        policy.RequireRole("ADMIN", "ACCOUNTANT", "MANAGER"));
+        policy.RequireRole(RoleNames.Admin, RoleNames.Accountant));
+
+    options.AddPolicy("CanViewRoles", policy =>
+        policy.RequireRole(RoleNames.All));
 });
 
 var app = builder.Build();

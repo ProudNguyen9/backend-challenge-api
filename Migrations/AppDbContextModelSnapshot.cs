@@ -433,6 +433,36 @@ namespace BackendChallenge.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("Roles");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("22222222-2222-2222-2222-222222222222"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 7, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "System administrator with full access.",
+                            Name = "ADMIN"
+                        },
+                        new
+                        {
+                            Id = new Guid("33333333-3333-3333-3333-333333333333"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 7, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Manager role for order approval and reporting.",
+                            Name = "MANAGER"
+                        },
+                        new
+                        {
+                            Id = new Guid("44444444-4444-4444-4444-444444444444"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 7, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Staff role for sales order and inventory operations.",
+                            Name = "STAFF"
+                        },
+                        new
+                        {
+                            Id = new Guid("55555555-5555-5555-5555-555555555555"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 7, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Accountant role for payment and accounting operations.",
+                            Name = "ACCOUNTANT"
+                        });
                 });
 
             modelBuilder.Entity("BackendChallenge.Api.Models.Entities.SalesOrder", b =>
@@ -777,6 +807,18 @@ namespace BackendChallenge.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111111"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 7, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Email = "admin@gmail.com",
+                            FullName = "nguyen van admin",
+                            IsActive = true,
+                            PasswordHash = "AQAAAAIAAYagAAAAEKGmWZdDzmS6Cjw+XBOAgJyHPZ4j/pelFVKarwEfxDlZcY4FrG20Xc5YiCGr/RTgXA==",
+                            Phone = "0398434009"
+                        });
                 });
 
             modelBuilder.Entity("BackendChallenge.Api.Models.Entities.UserRole", b =>
@@ -795,6 +837,14 @@ namespace BackendChallenge.Api.Migrations
                     b.HasIndex("RoleId");
 
                     b.ToTable("UserRoles");
+
+                    b.HasData(
+                        new
+                        {
+                            UserId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            RoleId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            AssignedAt = new DateTimeOffset(new DateTime(2026, 7, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
                 });
 
             modelBuilder.Entity("BackendChallenge.Api.Models.Entities.Inventory", b =>

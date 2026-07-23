@@ -210,6 +210,66 @@ APIs protected by role-based policies such as `AdminOnly`, `CanManageInventory`,
 
 Roles should be assigned by an administrator through the role management APIs.
 
+### Seeded Admin Account
+
+The database seed creates the default roles and one administrator account for testing role-based authorization.
+
+Seeded roles:
+
+- `ADMIN`
+- `MANAGER`
+- `STAFF`
+- `ACCOUNTANT`
+
+Default admin login:
+
+```json
+{
+  "email": "admin@gmail.com",
+  "password": "12345678"
+}
+```
+
+The seeded admin account is assigned the `ADMIN` role automatically, so it can call admin-only APIs such as:
+
+```http
+POST /api/users/{id}/roles
+PUT /api/users/{id}/roles
+DELETE /api/users/{id}/roles
+```
+
+Use `POST` to add one role, `PUT` to replace all current roles with one new role, and `DELETE` to remove a role from the user.
+
+Role assignment request uses an enum value, so Swagger shows a fixed role selection instead of free text:
+
+```json
+{
+  "roleName": "STAFF"
+}
+```
+
+Role list API is available for authenticated users with one of the seeded roles:
+
+```http
+GET /api/roles
+```
+
+After logging in as the seeded admin, copy the JWT access token from the login response and use it in Swagger with the Bearer authorization scheme.
+
+### Role Policy Mapping
+
+Role-based policies are mapped as follows:
+
+| Policy | Allowed roles | Main APIs |
+| --- | --- | --- |
+| `AdminOnly` | `ADMIN` | Role assignment APIs |
+| `CanCreateSalesOrder` | `ADMIN`, `STAFF` | `POST /api/sales-orders` |
+| `CanManageInventory` | `ADMIN`, `STAFF` | `POST /api/inventory/import`, `POST /api/inventory/export`, `POST /api/purchase-orders` |
+| `CanViewInventory` | `ADMIN`, `STAFF` | `GET /api/inventory/products/{productId}`, `GET /api/inventory/transactions` |
+| `CanApproveOrders` | `ADMIN`, `MANAGER` | Sales order and purchase order confirm/cancel APIs |
+| `CanViewAccounting` | `ADMIN`, `ACCOUNTANT` | Sales order payment APIs and accounting/reporting APIs |
+| `CanViewRoles` | `ADMIN`, `MANAGER`, `STAFF`, `ACCOUNTANT` | `GET /api/roles` |
+
 ## Purchase Order Cancellation Rule
 
 A purchase order can only be cancelled while it is still in `DRAFT` status.

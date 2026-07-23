@@ -129,7 +129,7 @@ public class CustomerService : ICustomerService
     public async Task<PagedResponse<CustomerResponse>> GetAllAsync(CustomerQueryRequest request, CancellationToken cancellationToken = default)
     {
         var page = request.Page < 1 ? 1 : request.Page;
-        var limit = request.Limit < 1 ? 10 : request.Limit;
+        var limit = request.Limit < 1 ? 10 : Math.Min(request.Limit, 100);
 
         var (customers, totalItems) = await _customerRepository.GetPagedAsync(
             request.Search,

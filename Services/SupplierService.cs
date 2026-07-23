@@ -80,7 +80,7 @@ public class SupplierService : ISupplierService
         CancellationToken cancellationToken = default)
     {
         var page = request.Page < 1 ? 1 : request.Page;
-        var limit = request.Limit < 1 ? 10 : request.Limit;
+        var limit = request.Limit < 1 ? 10 : Math.Min(request.Limit, 100);
 
         var (suppliers, totalItems) = await _supplierRepository.GetPagedAsync(
             request.Search,

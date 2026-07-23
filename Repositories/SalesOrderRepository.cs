@@ -39,11 +39,29 @@ public class SalesOrderRepository : ISalesOrderRepository
             .FirstOrDefaultAsync(x => x.Id == productId, cancellationToken);
     }
 
+    public Task<List<Product>> GetProductsByIdsAsync(
+        IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken)
+    {
+        return _dbContext.Products
+            .Where(x => productIds.Contains(x.Id) && !x.IsDeleted)
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<Inventory?> GetInventoryByProductIdAsync(Guid productId, CancellationToken cancellationToken)
     {
         return _dbContext.Inventory
             .Include(x => x.Product)
             .FirstOrDefaultAsync(x => x.ProductId == productId, cancellationToken);
+    }
+
+    public Task<List<Inventory>> GetInventoriesByProductIdsAsync(
+        IReadOnlyCollection<Guid> productIds,
+        CancellationToken cancellationToken)
+    {
+        return _dbContext.Inventory
+            .Where(x => productIds.Contains(x.ProductId))
+            .ToListAsync(cancellationToken);
     }
 
     public async Task AddAsync(SalesOrder salesOrder, CancellationToken cancellationToken)
@@ -119,6 +137,23 @@ public class SalesOrderRepository : ISalesOrderRepository
     {
         return _dbContext.SalesOrders
             .AnyAsync(x => x.Id == id, cancellationToken);
+    }
+
+    public Task<SalesOrder?> GetByIdForUpdateAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        return _dbContext.SalesOrders
+            .FromSqlInterpolated($@"
+                SELECT *
+                FROM ""SalesOrders""
+                WHERE ""Id"" = {id}
+                FOR UPDATE")
+            .Include(x => x.Customer)
+            .Include(x => x.Items)
+                .ThenInclude(x => x.Product)
+            .Include(x => x.Payments)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     public Task<SalesOrder?> GetByIdWithPaymentsAsync(Guid id, CancellationToken cancellationToken)

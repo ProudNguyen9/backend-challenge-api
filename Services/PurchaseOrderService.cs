@@ -176,7 +176,7 @@ public class PurchaseOrderService : IPurchaseOrderService
 
             foreach (var item in order.Items)
             {
-                var inventory = await _inventoryRepository.GetByProductIdAsync(
+                var inventory = await _inventoryRepository.GetByProductIdForUpdateAsync(
                     item.ProductId,
                     cancellationToken);
 

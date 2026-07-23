@@ -35,6 +35,20 @@ public class InventoryRepository : IInventoryRepository
                 cancellationToken);
     }
 
+    public Task<Inventory?> GetByProductIdForUpdateAsync(
+        Guid productId,
+        CancellationToken cancellationToken = default)
+    {
+        return _dbContext.Inventory
+            .FromSqlInterpolated($@"
+                SELECT *
+                FROM ""Inventory""
+                WHERE ""ProductId"" = {productId}
+                FOR UPDATE")
+            .Include(x => x.Product)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<(List<StockTransaction> Items, int TotalItems)> GetTransactionsAsync(
         Guid? productId,
         string? transactionType,

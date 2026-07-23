@@ -52,6 +52,23 @@ public class SalesOrderService : ISalesOrderService
             throw new AppException("Customer not found.", StatusCodes.Status404NotFound);
         }
 
+        var productIds = request.Items
+            .Select(x => x.ProductId)
+            .Distinct()
+            .ToList();
+
+        var products = await _salesOrderRepository.GetProductsByIdsAsync(
+            productIds,
+            cancellationToken);
+
+        var productsById = products.ToDictionary(x => x.Id);
+
+        var inventories = await _salesOrderRepository.GetInventoriesByProductIdsAsync(
+            productIds,
+            cancellationToken);
+
+        var inventoriesByProductId = inventories.ToDictionary(x => x.ProductId);
+
         var salesOrder = new SalesOrder
         {
             OrderNumber = GenerateOrderNumber(),
@@ -66,10 +83,7 @@ public class SalesOrderService : ISalesOrderService
 
         foreach (var requestItem in request.Items)
         {
-            var product = await _salesOrderRepository
-                .GetProductByIdAsync(requestItem.ProductId, cancellationToken);
-
-            if (product is null)
+            if (!productsById.TryGetValue(requestItem.ProductId, out var product))
             {
                 throw new AppException("Product not found.", StatusCodes.Status404NotFound);
             }
@@ -81,9 +95,7 @@ public class SalesOrderService : ISalesOrderService
                     StatusCodes.Status400BadRequest);
             }
 
-            var inventory = await _salesOrderRepository
-                .GetInventoryByProductIdAsync(requestItem.ProductId, cancellationToken);
-
+            inventoriesByProductId.TryGetValue(requestItem.ProductId, out var inventory);
             var currentStock = inventory?.Quantity ?? 0;
 
             if (currentStock < requestItem.Quantity)
@@ -164,7 +176,7 @@ public class SalesOrderService : ISalesOrderService
 
         try
         {
-            var order = await _salesOrderRepository.GetByIdAsync(id, cancellationToken);
+            var order = await _salesOrderRepository.GetByIdForUpdateAsync(id, cancellationToken);
 
             if (order is null)
             {
@@ -189,7 +201,7 @@ public class SalesOrderService : ISalesOrderService
             foreach (var item in order.Items)
             {
                 var inventory = await _inventoryRepository
-                    .GetByProductIdAsync(item.ProductId, cancellationToken);
+                    .GetByProductIdForUpdateAsync(item.ProductId, cancellationToken);
 
                 var currentStock = inventory?.Quantity ?? 0;
 
@@ -204,7 +216,7 @@ public class SalesOrderService : ISalesOrderService
             foreach (var item in order.Items)
             {
                 var inventory = await _inventoryRepository
-                    .GetByProductIdAsync(item.ProductId, cancellationToken);
+                    .GetByProductIdForUpdateAsync(item.ProductId, cancellationToken);
 
                 if (inventory is null)
                 {

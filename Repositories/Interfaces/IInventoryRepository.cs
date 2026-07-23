@@ -6,6 +6,9 @@ public interface IInventoryRepository
 {
     Task<bool> ProductExistsAsync(Guid productId, CancellationToken cancellationToken);
     Task<Inventory?> GetByProductIdAsync(Guid productId, CancellationToken cancellationToken);
+    Task<Inventory?> GetByProductIdForUpdateAsync(
+        Guid productId,
+        CancellationToken cancellationToken = default);
     Task AddInventoryAsync(Inventory inventory, CancellationToken cancellationToken);
     Task UpdateInventoryAsync(Inventory inventory, CancellationToken cancellationToken);
     Task<(List<StockTransaction> Items, int TotalItems)> GetTransactionsAsync(

@@ -7,10 +7,6 @@ namespace BackendChallenge.Api.Data;
 public class AppDbContext : DbContext
 {
     private static readonly Guid AdminUserId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-    private static readonly Guid AdminRoleId = Guid.Parse("22222222-2222-2222-2222-222222222222");
-    private static readonly Guid ManagerRoleId = Guid.Parse("33333333-3333-3333-3333-333333333333");
-    private static readonly Guid StaffRoleId = Guid.Parse("44444444-4444-4444-4444-444444444444");
-    private static readonly Guid AccountantRoleId = Guid.Parse("55555555-5555-5555-5555-555555555555");
     private static readonly DateTimeOffset SeedCreatedAt = new(2026, 7, 23, 0, 0, 0, TimeSpan.Zero);
 
     public AppDbContext(DbContextOptions<AppDbContext> options)
@@ -23,6 +19,8 @@ public class AppDbContext : DbContext
     public DbSet<Role> Roles => Set<Role>();
 
     public DbSet<UserRole> UserRoles => Set<UserRole>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public DbSet<Customer> Customers => Set<Customer>();
 
@@ -87,6 +85,24 @@ public class AppDbContext : DbContext
             entity.HasOne(x => x.Role)
                 .WithMany(x => x.UserRoles)
                 .HasForeignKey(x => x.RoleId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // RefreshToken
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.TokenHash).IsUnique();
+            entity.HasIndex(x => x.UserId);
+            entity.HasIndex(x => x.ExpiresAt);
+
+            entity.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.ReplacedByTokenHash).HasMaxLength(128);
+            entity.Property(x => x.RevokeReason).HasMaxLength(255);
+
+            entity.HasOne(x => x.User)
+                .WithMany(x => x.RefreshTokens)
+                .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -371,28 +387,28 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Role>().HasData(
             new Role
             {
-                Id = AdminRoleId,
+                Id = Guid.Parse("22222222-2222-2222-2222-222222222222"),
                 Name = RoleNames.Admin,
                 Description = "System administrator with full access.",
                 CreatedAt = SeedCreatedAt
             },
             new Role
             {
-                Id = ManagerRoleId,
+                Id = Guid.Parse("33333333-3333-3333-3333-333333333333"),
                 Name = RoleNames.Manager,
                 Description = "Manager role for order approval and reporting.",
                 CreatedAt = SeedCreatedAt
             },
             new Role
             {
-                Id = StaffRoleId,
+                Id = Guid.Parse("44444444-4444-4444-4444-444444444444"),
                 Name = RoleNames.Staff,
                 Description = "Staff role for sales order and inventory operations.",
                 CreatedAt = SeedCreatedAt
             },
             new Role
             {
-                Id = AccountantRoleId,
+                Id = Guid.Parse("55555555-5555-5555-5555-555555555555"),
                 Name = RoleNames.Accountant,
                 Description = "Accountant role for payment and accounting operations.",
                 CreatedAt = SeedCreatedAt
@@ -412,7 +428,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<UserRole>().HasData(new UserRole
         {
             UserId = AdminUserId,
-            RoleId = AdminRoleId,
+            RoleId = Guid.Parse("22222222-2222-2222-2222-222222222222"),
             AssignedAt = SeedCreatedAt
         });
     }

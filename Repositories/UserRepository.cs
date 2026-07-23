@@ -48,6 +48,26 @@ class UserRepository : IUserRepository
                 cancellationToken);
     }
 
+    public Task<User?> GetByRefreshTokenHashWithRolesAsync(
+        string refreshTokenHash,
+        CancellationToken cancellationToken = default)
+    {
+        return _dbContext.Users
+            .Include(user => user.UserRoles)
+            .ThenInclude(userRole => userRole.Role)
+            .Include(user => user.RefreshTokens.Where(token => token.TokenHash == refreshTokenHash))
+            .SingleOrDefaultAsync(
+                user => user.RefreshTokens.Any(token => token.TokenHash == refreshTokenHash),
+                cancellationToken);
+    }
+
+    public async Task AddRefreshTokenAsync(
+        RefreshToken refreshToken,
+        CancellationToken cancellationToken = default)
+    {
+        await _dbContext.RefreshTokens.AddAsync(refreshToken, cancellationToken);
+    }
+
     public async Task AddAsync(
         User user,
         CancellationToken cancellationToken = default)
@@ -63,5 +83,5 @@ class UserRepository : IUserRepository
         return _dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    
+
 }

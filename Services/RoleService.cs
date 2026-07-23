@@ -139,6 +139,8 @@ public class RoleService : IRoleService
 
         await _roleRepository.AddUserRoleAsync(userRole, cancellationToken);
 
+        RevokeActiveRefreshTokens(user, "Role changed by admin.");
+
         try
         {
             await _roleRepository.SaveChangesAsync(cancellationToken);
@@ -186,6 +188,7 @@ public class RoleService : IRoleService
         }
 
         _roleRepository.RemoveUserRole(userRole);
+        RevokeActiveRefreshTokens(user, "Role changed by admin.");
         await _roleRepository.SaveChangesAsync(cancellationToken);
 
         user.UserRoles.Remove(userRole);
@@ -234,11 +237,23 @@ public class RoleService : IRoleService
         };
 
         await _roleRepository.AddUserRoleAsync(userRole, cancellationToken);
+        RevokeActiveRefreshTokens(user, "Role changed by admin.");
         await _roleRepository.SaveChangesAsync(cancellationToken);
 
         user.UserRoles.Clear();
         user.UserRoles.Add(userRole);
 
         return _mapper.Map<UserProfileResponse>(user);
+    }
+
+    private static void RevokeActiveRefreshTokens(User user, string reason)
+    {
+        var now = DateTimeOffset.UtcNow;
+
+        foreach (var refreshToken in user.RefreshTokens.Where(token => token.IsActive))
+        {
+            refreshToken.RevokedAt = now;
+            refreshToken.RevokeReason = reason;
+        }
     }
 }

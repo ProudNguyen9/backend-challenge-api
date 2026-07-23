@@ -397,6 +397,49 @@ namespace BackendChallenge.Api.Migrations
                     b.ToTable("PurchaseOrderItems");
                 });
 
+            modelBuilder.Entity("BackendChallenge.Api.Models.Entities.RefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReplacedByTokenHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("RevokeReason")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RefreshTokens");
+                });
+
             modelBuilder.Entity("BackendChallenge.Api.Models.Entities.Role", b =>
                 {
                     b.Property<Guid>("Id")
@@ -940,6 +983,17 @@ namespace BackendChallenge.Api.Migrations
                     b.Navigation("PurchaseOrder");
                 });
 
+            modelBuilder.Entity("BackendChallenge.Api.Models.Entities.RefreshToken", b =>
+                {
+                    b.HasOne("BackendChallenge.Api.Models.Entities.User", "User")
+                        .WithMany("RefreshTokens")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BackendChallenge.Api.Models.Entities.SalesOrder", b =>
                 {
                     b.HasOne("BackendChallenge.Api.Models.Entities.User", "Creator")
@@ -1069,6 +1123,8 @@ namespace BackendChallenge.Api.Migrations
                     b.Navigation("Payments");
 
                     b.Navigation("PurchaseOrders");
+
+                    b.Navigation("RefreshTokens");
 
                     b.Navigation("SalesOrders");
 

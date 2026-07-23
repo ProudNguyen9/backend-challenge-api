@@ -86,6 +86,7 @@ public class RoleRepository : IRoleRepository
         return _dbContext.Users
             .Include(user => user.UserRoles)
             .ThenInclude(userRole => userRole.Role)
+            .Include(user => user.RefreshTokens)
             .SingleOrDefaultAsync(
                 user => user.Id == userId,
                 cancellationToken);

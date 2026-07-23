@@ -9,7 +9,15 @@ public interface IUserRepository
     Task<User?> GetByEmailWithRolesAsync(string email, CancellationToken cancellationToken = default);
 
     Task<User?> GetProfileByIdAsync(Guid userId, CancellationToken cancellationToken = default);
-    
+
+    Task<User?> GetByRefreshTokenHashWithRolesAsync(
+        string refreshTokenHash,
+        CancellationToken cancellationToken = default);
+
+    Task AddRefreshTokenAsync(
+        RefreshToken refreshToken,
+        CancellationToken cancellationToken = default);
+
 
     Task AddAsync(User user, CancellationToken cancellationToken = default);
 

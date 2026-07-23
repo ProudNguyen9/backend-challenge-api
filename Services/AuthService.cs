@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Cryptography;
 using System.Security.Claims;
 using System.Text;
 using BackendChallenge.Api.Exceptions;
@@ -33,54 +34,54 @@ public sealed class AuthService : IAuthService
         _logger = logger;
     }
 
-   public async Task<UserProfileResponse> RegisterAsync(
-    RegisterRequest request,
-    CancellationToken cancellationToken = default)
-{
-    var email = NormalizeEmail(request.Email);
-
-    var emailExists = await _userRepository.ExistsByEmailAsync(
-        email,
-        cancellationToken);
-
-    if (emailExists)
+    public async Task<UserProfileResponse> RegisterAsync(
+     RegisterRequest request,
+     CancellationToken cancellationToken = default)
     {
-        throw new AppException(
-            "Email is already registered.",
-            StatusCodes.Status409Conflict);
-    }
+        var email = NormalizeEmail(request.Email);
 
-    var user = new User
-    {
-        Email = email,
-        FullName = request.FullName.Trim(),
-        Phone = NormalizePhone(request.Phone)
-    };
-
-    user.PasswordHash = _passwordHasher.HashPassword(
-        user,
-        request.Password);
-
-    await _userRepository.AddAsync(
-        user,
-        cancellationToken);
-
-    try
-    {
-        await _userRepository.SaveChangesAsync(
+        var emailExists = await _userRepository.ExistsByEmailAsync(
+            email,
             cancellationToken);
-    }
-    catch (DbUpdateException exception)
-        when (exception.InnerException is PostgresException postgresException
-              && postgresException.SqlState == PostgresErrorCodes.UniqueViolation)
-    {
-        throw new AppException(
-            "Email is already registered.",
-            StatusCodes.Status409Conflict);
-    }
 
-    return MapToProfile(user);
-}
+        if (emailExists)
+        {
+            throw new AppException(
+                "Email is already registered.",
+                StatusCodes.Status409Conflict);
+        }
+
+        var user = new User
+        {
+            Email = email,
+            FullName = request.FullName.Trim(),
+            Phone = NormalizePhone(request.Phone)
+        };
+
+        user.PasswordHash = _passwordHasher.HashPassword(
+            user,
+            request.Password);
+
+        await _userRepository.AddAsync(
+            user,
+            cancellationToken);
+
+        try
+        {
+            await _userRepository.SaveChangesAsync(
+                cancellationToken);
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException postgresException
+                  && postgresException.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            throw new AppException(
+                "Email is already registered.",
+                StatusCodes.Status409Conflict);
+        }
+
+        return MapToProfile(user);
+    }
 
     public async Task<AuthResponse> LoginAsync(
         LoginRequest request,
@@ -144,13 +145,127 @@ public sealed class AuthService : IAuthService
         var (accessToken, expiresAt) =
             GenerateAccessToken(user, roles);
 
+        var refreshToken = GenerateRefreshToken();
+        var refreshTokenExpiresAt = DateTimeOffset.UtcNow.AddDays(
+            _jwtSettings.RefreshTokenExpireDays);
+
+        await _userRepository.AddRefreshTokenAsync(
+            new RefreshToken
+            {
+                UserId = user.Id,
+                TokenHash = HashRefreshToken(refreshToken),
+                ExpiresAt = refreshTokenExpiresAt
+            },
+            cancellationToken);
+
+        await _userRepository.SaveChangesAsync(cancellationToken);
+
         return new AuthResponse
         {
             AccessToken = accessToken,
             TokenType = "Bearer",
             ExpiresAt = expiresAt,
+            RefreshToken = refreshToken,
+            RefreshTokenExpiresAt = refreshTokenExpiresAt,
             User = MapToProfile(user)
         };
+    }
+
+    public async Task<AuthResponse> RefreshTokenAsync(
+        RefreshTokenRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+        {
+            throw new AppException(
+                "Refresh token is required.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        var tokenHash = HashRefreshToken(request.RefreshToken);
+        var user = await _userRepository.GetByRefreshTokenHashWithRolesAsync(
+            tokenHash,
+            cancellationToken);
+
+        var existingRefreshToken = user?.RefreshTokens.SingleOrDefault(
+            token => token.TokenHash == tokenHash);
+
+        if (user is null || existingRefreshToken is null || !existingRefreshToken.IsActive || !user.IsActive)
+        {
+            throw new AppException(
+                "Invalid refresh token.",
+                StatusCodes.Status401Unauthorized);
+        }
+
+        var newRefreshToken = GenerateRefreshToken();
+        var newRefreshTokenHash = HashRefreshToken(newRefreshToken);
+        var newRefreshTokenExpiresAt = DateTimeOffset.UtcNow.AddDays(
+            _jwtSettings.RefreshTokenExpireDays);
+
+        existingRefreshToken.RevokedAt = DateTimeOffset.UtcNow;
+        existingRefreshToken.ReplacedByTokenHash = newRefreshTokenHash;
+        existingRefreshToken.RevokeReason = "Rotated by refresh token flow.";
+
+        await _userRepository.AddRefreshTokenAsync(
+            new RefreshToken
+            {
+                UserId = user.Id,
+                TokenHash = newRefreshTokenHash,
+                ExpiresAt = newRefreshTokenExpiresAt
+            },
+            cancellationToken);
+
+        await _userRepository.SaveChangesAsync(cancellationToken);
+
+        var roles = user.UserRoles
+            .Select(userRole => userRole.Role.Name)
+            .Where(role => !string.IsNullOrWhiteSpace(role))
+            .Distinct()
+            .ToList();
+
+        var (accessToken, expiresAt) = GenerateAccessToken(user, roles);
+
+        return new AuthResponse
+        {
+            AccessToken = accessToken,
+            TokenType = "Bearer",
+            ExpiresAt = expiresAt,
+            RefreshToken = newRefreshToken,
+            RefreshTokenExpiresAt = newRefreshTokenExpiresAt,
+            User = MapToProfile(user)
+        };
+    }
+
+    public async Task RevokeRefreshTokenAsync(
+        RefreshTokenRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+        {
+            throw new AppException(
+                "Refresh token is required.",
+                StatusCodes.Status400BadRequest);
+        }
+
+        var tokenHash = HashRefreshToken(request.RefreshToken);
+        var user = await _userRepository.GetByRefreshTokenHashWithRolesAsync(
+            tokenHash,
+            cancellationToken);
+
+        var refreshToken = user?.RefreshTokens.SingleOrDefault(
+            token => token.TokenHash == tokenHash);
+
+        if (refreshToken is null || !refreshToken.IsActive)
+        {
+            throw new AppException(
+                "Invalid refresh token.",
+                StatusCodes.Status401Unauthorized);
+        }
+
+        refreshToken.RevokedAt = DateTimeOffset.UtcNow;
+        refreshToken.RevokeReason = "Revoked by user logout flow.";
+
+        await _userRepository.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<UserProfileResponse> GetProfileAsync(
@@ -237,6 +352,19 @@ public sealed class AuthService : IAuthService
         return string.IsNullOrWhiteSpace(phone)
             ? null
             : phone.Trim();
+    }
+
+    private static string GenerateRefreshToken()
+    {
+        return Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+    }
+
+    private static string HashRefreshToken(string refreshToken)
+    {
+        var tokenBytes = Encoding.UTF8.GetBytes(refreshToken);
+        var hashBytes = SHA256.HashData(tokenBytes);
+
+        return Convert.ToHexString(hashBytes);
     }
 
     private static UserProfileResponse MapToProfile(User user)

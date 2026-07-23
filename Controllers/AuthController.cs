@@ -52,6 +52,38 @@ public class AuthController : ControllerBase
                 "Login successful."));
     }
 
+    [HttpPost("refresh-token")]
+    [ProducesResponseType(typeof(ApiResponse<AuthResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> RefreshTokenAsync(
+        [FromBody] RefreshTokenRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _authService.RefreshTokenAsync(request, cancellationToken);
+
+        return Ok(
+            ApiResponse<AuthResponse>.SuccessResponse(
+                result,
+                "Token refreshed successfully."));
+    }
+
+    [HttpPost("revoke-token")]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> RevokeTokenAsync(
+        [FromBody] RefreshTokenRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _authService.RevokeRefreshTokenAsync(request, cancellationToken);
+
+        return Ok(
+            ApiResponse<object>.SuccessResponse(
+                null!,
+                "Refresh token revoked successfully."));
+    }
+
     [HttpGet("profile")]
     [Authorize]
     [ProducesResponseType(typeof(ApiResponse<UserProfileResponse>), StatusCodes.Status200OK)]

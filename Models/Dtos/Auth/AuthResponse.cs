@@ -8,5 +8,9 @@ public class AuthResponse
 
     public DateTimeOffset ExpiresAt { get; set; }
 
+    public string RefreshToken { get; set; } = string.Empty;
+
+    public DateTimeOffset RefreshTokenExpiresAt { get; set; }
+
     public UserProfileResponse User { get; set; } = null!;
 }

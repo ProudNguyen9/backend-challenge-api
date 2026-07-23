@@ -154,22 +154,39 @@ Flow:
 7. Commit if everything succeeds.
 8. Roll back if any step fails.
 
-### 3. Demo Rollback Case
+### 3. Demo Rollback Evidence
 
-To demonstrate rollback, temporarily throw an exception after inventory or payment has been changed but before `CommitAsync()`.
-
-Example:
+Rollback was tested manually by temporarily throwing an exception before `CommitAsync()`.
 
 ```csharp
+// Temporary rollback test only
 throw new Exception("Demo rollback");
 ```
 
-Expected result:
+Payment rollback test:
 
-- Database changes are not saved.
-- Inventory is not deducted.
-- Payment is not inserted.
-- Order/payment status is not updated.
+1. Use a `CONFIRMED` sales order.
+2. Record current payment list and `PaymentStatus`.
+3. Call `POST /api/sales-orders/{id}/payments`.
+4. Throw the demo exception before `CommitAsync()`.
+5. Check the database again.
+
+Expected rollback result:
+
+- No payment record is inserted.
+- Sales order `PaymentStatus` is unchanged.
+
+Commit verification after removing the exception:
+
+- Payment record is inserted.
+- Sales order `PaymentStatus` is updated to `PARTIAL` or `PAID`.
+
+Sales order confirm rollback was also verified:
+
+- Sales order status remains `DRAFT`.
+- `ConfirmedAt` remains `null`.
+- Inventory quantity is unchanged.
+- No stock transaction is created.
 
 ### 4. Why Transaction Is Needed
 
@@ -215,14 +232,4 @@ Attempting to cancel a confirmed sales order returns `400 Bad Request` with the 
 
 ```text
 Confirmed sales order cannot be cancelled.
-```
-
-### 3. Demo Rollback Case
-
-To demonstrate rollback, temporarily throw an exception after inventory or payment has been changed but before `CommitAsync()`.
-
-Example:
-
-```csharp
-throw new Exception("Demo rollback");
 ```

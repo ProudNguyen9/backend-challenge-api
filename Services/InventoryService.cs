@@ -173,66 +173,81 @@ public class InventoryService : IInventoryService
         await _inventoryRepository.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<InventoryResponse> ExportAsync(
-        Guid userId,
-        InventoryExportRequest request,
-        CancellationToken cancellationToken = default)
+   public async Task<InventoryResponse> ExportAsync(
+    Guid userId,
+    InventoryExportRequest request,
+    CancellationToken cancellationToken = default)
+{
+    await _exportValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+    var productExists = await _inventoryRepository.ProductExistsAsync(request.ProductId, cancellationToken);
+    if (!productExists)
     {
-        await _exportValidator.ValidateAndThrowAsync(request, cancellationToken);
-
-        var productExists = await _inventoryRepository.ProductExistsAsync(request.ProductId, cancellationToken);
-        if (!productExists)
-        {
-            throw new AppException("Product not found.", StatusCodes.Status404NotFound);
-        }
-
-        var inventory = await _inventoryRepository.GetByProductIdAsync(request.ProductId, cancellationToken);
-        if (inventory is null)
-        {
-            throw new AppException("Inventory not found.", StatusCodes.Status404NotFound);
-        }
-
-        if (request.Quantity > inventory.Quantity)
-        {
-            throw new AppException("Export quantity cannot exceed current stock.", StatusCodes.Status400BadRequest);
-        }
-
-        var quantityBefore = inventory.Quantity;
-        var quantityAfter = quantityBefore - request.Quantity;
-
-        inventory.Quantity = quantityAfter;
-        inventory.UpdatedAt = DateTimeOffset.UtcNow;
-
-        await _inventoryRepository.UpdateInventoryAsync(inventory, cancellationToken);
-
-        await _inventoryRepository.AddTransactionAsync(new StockTransaction
-        {
-            ProductId = request.ProductId,
-            CreatedBy = userId,
-            TransactionType = StockTransactionTypes.Export,
-            Quantity = request.Quantity,
-            QuantityBefore = quantityBefore,
-            QuantityAfter = quantityAfter,
-            Reason = request.Reason?.Trim() ?? "Export stock"
-        }, cancellationToken);
-
-        await _inventoryRepository.SaveChangesAsync(cancellationToken);
-
-        _logger.LogInformation(
-            "Inventory exported for product {ProductId} by user {UserId}. QuantityBefore={QuantityBefore}, Quantity={Quantity}, QuantityAfter={QuantityAfter}.",
-            request.ProductId,
-            userId,
-            quantityBefore,
-            request.Quantity,
-            quantityAfter);
-
-        return new InventoryResponse
-        {
-            ProductId = inventory.ProductId,
-            Quantity = inventory.Quantity,
-            UpdatedAt = inventory.UpdatedAt
-        };
+        throw new AppException("Product not found.", StatusCodes.Status404NotFound);
     }
+
+    var inventory = await _inventoryRepository.GetByProductIdAsync(request.ProductId, cancellationToken);
+    if (inventory is null)
+    {
+        throw new AppException("Inventory not found.", StatusCodes.Status404NotFound);
+    }
+
+    if (request.Quantity > inventory.Quantity)
+    {
+        throw new AppException("Export quantity cannot exceed current stock.", StatusCodes.Status400BadRequest);
+    }
+
+    var quantityBefore = inventory.Quantity;
+    var quantityAfter = quantityBefore - request.Quantity;
+
+    inventory.Quantity = quantityAfter;
+    inventory.UpdatedAt = DateTimeOffset.UtcNow;
+
+    await _inventoryRepository.UpdateInventoryAsync(inventory, cancellationToken);
+
+    await _inventoryRepository.AddTransactionAsync(new StockTransaction
+    {
+        ProductId = request.ProductId,
+        CreatedBy = userId,
+        TransactionType = StockTransactionTypes.Export,
+        Quantity = request.Quantity,
+        QuantityBefore = quantityBefore,
+        QuantityAfter = quantityAfter,
+        Reason = request.Reason?.Trim() ?? "Export stock"
+    }, cancellationToken);
+
+    try
+    {
+        await _inventoryRepository.SaveChangesAsync(cancellationToken);
+    }
+    catch (DbUpdateException ex)
+    {
+        _logger.LogError(
+            ex,
+            "Database error while exporting inventory for product {ProductId} by user {UserId}.",
+            request.ProductId,
+            userId);
+
+        throw new AppException(
+            "Failed to export inventory due to a database error.",
+            StatusCodes.Status500InternalServerError);
+    }
+
+    _logger.LogInformation(
+        "Inventory exported for product {ProductId} by user {UserId}. QuantityBefore={QuantityBefore}, Quantity={Quantity}, QuantityAfter={QuantityAfter}.",
+        request.ProductId,
+        userId,
+        quantityBefore,
+        request.Quantity,
+        quantityAfter);
+
+    return new InventoryResponse
+    {
+        ProductId = inventory.ProductId,
+        Quantity = inventory.Quantity,
+        UpdatedAt = inventory.UpdatedAt
+    };
+}
 
     public async Task<InventoryResponse?> GetByProductIdAsync(
         Guid productId,

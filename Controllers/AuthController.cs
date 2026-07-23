@@ -56,6 +56,8 @@ public class AuthController : ControllerBase
     [Authorize]
     [ProducesResponseType(typeof(ApiResponse<UserProfileResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+
     public async Task<IActionResult> GetProfileAsync(CancellationToken cancellationToken)
     {
         var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -63,7 +65,7 @@ public class AuthController : ControllerBase
         if (!Guid.TryParse(userIdValue, out var userId))
         {
             return Unauthorized(
-                ApiResponse<object>.ErrorResponse("Invalid token."));
+                ApiResponse<object>.ErrorResponse("Invalid or missing authentication token."));
         }
 
         var profile = await _authService.GetProfileAsync(userId, cancellationToken);
@@ -73,5 +75,5 @@ public class AuthController : ControllerBase
                 profile,
                 "Profile retrieved successfully."));
     }
-    
+
 }

@@ -182,3 +182,13 @@ Example risk:
 - Order status update fails.
 
 With transaction, all steps are committed together or rolled back together.
+
+## Authentication and Roles Assignment
+
+When a new user registers, the system does not assign any default role automatically.
+
+The user can still log in and receive a JWT access token, but the token will not contain role claims until an administrator assigns roles to that user.
+
+APIs protected by role-based policies such as `AdminOnly`, `CanManageInventory`, `CanCreateSalesOrder`, and `CanViewAccounting` require appropriate roles. A newly registered user without roles will not be able to access those APIs and will receive `403 Forbidden`.
+
+Roles should be assigned by an administrator through the role management APIs.

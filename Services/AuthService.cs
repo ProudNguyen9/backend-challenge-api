@@ -6,8 +6,10 @@ using BackendChallenge.Api.Models.Dtos.Auth;
 using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Repositories.Interfaces;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 
 namespace BackendChallenge.Api.Services.Auth;
 
@@ -16,55 +18,69 @@ public sealed class AuthService : IAuthService
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher<User> _passwordHasher;
     private readonly JwtSettings _jwtSettings;
+    private readonly ILogger<AuthService> _logger;
+
 
     public AuthService(
         IUserRepository userRepository,
+        ILogger<AuthService> logger,
         IPasswordHasher<User> passwordHasher,
         IOptions<JwtSettings> jwtOptions)
     {
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
         _jwtSettings = jwtOptions.Value;
+        _logger = logger;
     }
 
-    public async Task<UserProfileResponse> RegisterAsync(
-        RegisterRequest request,
-        CancellationToken cancellationToken = default)
+   public async Task<UserProfileResponse> RegisterAsync(
+    RegisterRequest request,
+    CancellationToken cancellationToken = default)
+{
+    var email = NormalizeEmail(request.Email);
+
+    var emailExists = await _userRepository.ExistsByEmailAsync(
+        email,
+        cancellationToken);
+
+    if (emailExists)
     {
-        var email = NormalizeEmail(request.Email);
+        throw new AppException(
+            "Email is already registered.",
+            StatusCodes.Status409Conflict);
+    }
 
-        var emailExists = await _userRepository.ExistsByEmailAsync(
-            email,
-            cancellationToken);
+    var user = new User
+    {
+        Email = email,
+        FullName = request.FullName.Trim(),
+        Phone = NormalizePhone(request.Phone)
+    };
 
-        if (emailExists)
-        {
-            throw new AppException(
-                "Email is already registered.",
-                StatusCodes.Status409Conflict
-                );
-        }
+    user.PasswordHash = _passwordHasher.HashPassword(
+        user,
+        request.Password);
 
-        var user = new User
-        {
-            Email = email,
-            FullName = request.FullName.Trim(),
-            Phone = NormalizePhone(request.Phone)
-        };
+    await _userRepository.AddAsync(
+        user,
+        cancellationToken);
 
-        user.PasswordHash = _passwordHasher.HashPassword(
-            user,
-            request.Password);
-
-        await _userRepository.AddAsync(
-            user,
-            cancellationToken);
-
+    try
+    {
         await _userRepository.SaveChangesAsync(
             cancellationToken);
-
-        return MapToProfile(user);
     }
+    catch (DbUpdateException exception)
+        when (exception.InnerException is PostgresException postgresException
+              && postgresException.SqlState == PostgresErrorCodes.UniqueViolation)
+    {
+        throw new AppException(
+            "Email is already registered.",
+            StatusCodes.Status409Conflict);
+    }
+
+    return MapToProfile(user);
+}
 
     public async Task<AuthResponse> LoginAsync(
         LoginRequest request,
@@ -78,10 +94,15 @@ public sealed class AuthService : IAuthService
 
         if (user is null || !user.IsActive)
         {
+            _logger.LogWarning(
+                "Login failed for email {Email}. Reason: user not found or inactive.",
+                email);
+
             throw new AppException(
                 "Invalid email or password.",
-                 StatusCodes.Status401Unauthorized);
+                StatusCodes.Status401Unauthorized);
         }
+
 
         var verificationResult =
             _passwordHasher.VerifyHashedPassword(
@@ -91,10 +112,15 @@ public sealed class AuthService : IAuthService
 
         if (verificationResult == PasswordVerificationResult.Failed)
         {
+            _logger.LogWarning(
+                "Login failed for email {Email}. Reason: invalid password.",
+                email);
+
             throw new AppException(
                 "Invalid email or password.",
                 StatusCodes.Status401Unauthorized);
         }
+
 
         if (verificationResult ==
             PasswordVerificationResult.SuccessRehashNeeded)

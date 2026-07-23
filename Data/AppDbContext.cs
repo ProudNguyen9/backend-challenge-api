@@ -87,6 +87,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Customer>(entity =>
         {
             entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.Name);
             entity.HasIndex(x => x.Code)
                 .IsUnique()
                 .HasFilter("\"IsDeleted\" = false");
@@ -153,6 +154,7 @@ public class AppDbContext : DbContext
             entity.HasIndex(x => x.Sku).IsUnique();
             entity.HasIndex(x => x.CategoryId);
             entity.HasIndex(x => x.UnitId);
+            entity.HasIndex(x => x.Name);
 
             entity.Property(x => x.Sku).HasMaxLength(80).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
@@ -192,6 +194,8 @@ public class AppDbContext : DbContext
             entity.HasIndex(x => x.OrderNumber).IsUnique();
             entity.HasIndex(x => x.SupplierId);
             entity.HasIndex(x => x.CreatedBy);
+            entity.HasIndex(x => x.Status);
+            entity.HasIndex(x => x.OrderDate);
             entity.ToTable(x => x.HasCheckConstraint(
                 "CK_PurchaseOrders_Status",
                 BuildInConstraintSql("Status", OrderStatuses.All)));
@@ -241,6 +245,8 @@ public class AppDbContext : DbContext
             entity.HasIndex(x => x.OrderNumber).IsUnique();
             entity.HasIndex(x => x.CustomerId);
             entity.HasIndex(x => x.CreatedBy);
+            entity.HasIndex(x => x.Status);
+            entity.HasIndex(x => x.OrderDate);
             entity.ToTable(x =>
             {
                 x.HasCheckConstraint(

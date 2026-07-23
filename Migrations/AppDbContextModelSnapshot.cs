@@ -128,6 +128,8 @@ namespace BackendChallenge.Api.Migrations
                         .IsUnique()
                         .HasFilter("\"Email\" IS NOT NULL AND \"IsDeleted\" = false");
 
+                    b.HasIndex("Name");
+
                     b.HasIndex("Phone")
                         .IsUnique()
                         .HasFilter("\"Phone\" IS NOT NULL AND \"IsDeleted\" = false");
@@ -279,6 +281,8 @@ namespace BackendChallenge.Api.Migrations
 
                     b.HasIndex("CategoryId");
 
+                    b.HasIndex("Name");
+
                     b.HasIndex("Sku")
                         .IsUnique();
 
@@ -345,8 +349,12 @@ namespace BackendChallenge.Api.Migrations
 
                     b.HasIndex("CreatedBy");
 
+                    b.HasIndex("OrderDate");
+
                     b.HasIndex("OrderNumber")
                         .IsUnique();
+
+                    b.HasIndex("Status");
 
                     b.HasIndex("SupplierId");
 
@@ -492,8 +500,12 @@ namespace BackendChallenge.Api.Migrations
 
                     b.HasIndex("CustomerId");
 
+                    b.HasIndex("OrderDate");
+
                     b.HasIndex("OrderNumber")
                         .IsUnique();
+
+                    b.HasIndex("Status");
 
                     b.ToTable("SalesOrders", t =>
                         {

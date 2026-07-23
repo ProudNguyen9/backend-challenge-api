@@ -310,13 +310,20 @@ public class SalesOrderService : ISalesOrderService
 
         try
         {
-            var order = await _salesOrderRepository.GetByIdWithPaymentsAsync(
-                salesOrderId,
-                cancellationToken);
+            var order = await _salesOrderRepository.GetByIdForUpdateAsync(
+            salesOrderId,
+            cancellationToken);
+
 
             if (order is null)
             {
                 throw new AppException("Sales order not found.", StatusCodes.Status404NotFound);
+            }
+            if (order.Status != OrderStatuses.Confirmed)
+            {
+                throw new AppException(
+                    "Only confirmed sales orders can receive payments.",
+                    StatusCodes.Status409Conflict);
             }
 
             var paidAmount = order.Payments.Sum(x => x.Amount);

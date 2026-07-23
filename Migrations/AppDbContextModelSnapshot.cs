@@ -207,7 +207,10 @@ namespace BackendChallenge.Api.Migrations
 
                     b.HasIndex("SalesOrderId");
 
-                    b.ToTable("Payments");
+                    b.ToTable("Payments", t =>
+                        {
+                            t.HasCheckConstraint("CK_Payments_PaymentMethod", "\"PaymentMethod\" IN ('CASH', 'BANK_TRANSFER', 'CARD')");
+                        });
                 });
 
             modelBuilder.Entity("BackendChallenge.Api.Models.Entities.Product", b =>
@@ -347,7 +350,10 @@ namespace BackendChallenge.Api.Migrations
 
                     b.HasIndex("SupplierId");
 
-                    b.ToTable("PurchaseOrders");
+                    b.ToTable("PurchaseOrders", t =>
+                        {
+                            t.HasCheckConstraint("CK_PurchaseOrders_Status", "\"Status\" IN ('DRAFT', 'CONFIRMED', 'CANCELLED')");
+                        });
                 });
 
             modelBuilder.Entity("BackendChallenge.Api.Models.Entities.PurchaseOrderItem", b =>
@@ -489,7 +495,12 @@ namespace BackendChallenge.Api.Migrations
                     b.HasIndex("OrderNumber")
                         .IsUnique();
 
-                    b.ToTable("SalesOrders");
+                    b.ToTable("SalesOrders", t =>
+                        {
+                            t.HasCheckConstraint("CK_SalesOrders_PaymentStatus", "\"PaymentStatus\" IN ('UNPAID', 'PARTIAL', 'PAID')");
+
+                            t.HasCheckConstraint("CK_SalesOrders_Status", "\"Status\" IN ('DRAFT', 'CONFIRMED', 'CANCELLED')");
+                        });
                 });
 
             modelBuilder.Entity("BackendChallenge.Api.Models.Entities.SalesOrderItem", b =>
@@ -575,7 +586,10 @@ namespace BackendChallenge.Api.Migrations
 
                     b.HasIndex("ProductId");
 
-                    b.ToTable("StockTransactions");
+                    b.ToTable("StockTransactions", t =>
+                        {
+                            t.HasCheckConstraint("CK_StockTransactions_TransactionType", "\"TransactionType\" IN ('IMPORT', 'EXPORT', 'ADJUSTMENT')");
+                        });
                 });
 
             modelBuilder.Entity("BackendChallenge.Api.Models.Entities.Supplier", b =>

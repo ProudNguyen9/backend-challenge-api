@@ -1,3 +1,4 @@
+using BackendChallenge.Api.Models.Constants;
 using BackendChallenge.Api.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -191,6 +192,9 @@ public class AppDbContext : DbContext
             entity.HasIndex(x => x.OrderNumber).IsUnique();
             entity.HasIndex(x => x.SupplierId);
             entity.HasIndex(x => x.CreatedBy);
+            entity.ToTable(x => x.HasCheckConstraint(
+                "CK_PurchaseOrders_Status",
+                BuildInConstraintSql("Status", OrderStatuses.All)));
 
             entity.Property(x => x.OrderNumber).HasMaxLength(50).IsRequired();
             entity.Property(x => x.Status).HasMaxLength(30).IsRequired();
@@ -237,6 +241,15 @@ public class AppDbContext : DbContext
             entity.HasIndex(x => x.OrderNumber).IsUnique();
             entity.HasIndex(x => x.CustomerId);
             entity.HasIndex(x => x.CreatedBy);
+            entity.ToTable(x =>
+            {
+                x.HasCheckConstraint(
+                    "CK_SalesOrders_Status",
+                    BuildInConstraintSql("Status", OrderStatuses.All));
+                x.HasCheckConstraint(
+                    "CK_SalesOrders_PaymentStatus",
+                    BuildInConstraintSql("PaymentStatus", PaymentStatuses.All));
+            });
 
             entity.Property(x => x.OrderNumber).HasMaxLength(50).IsRequired();
             entity.Property(x => x.Status).HasMaxLength(30).IsRequired();
@@ -284,6 +297,9 @@ public class AppDbContext : DbContext
             entity.HasIndex(x => x.SalesOrderId);
             entity.HasIndex(x => x.PurchaseOrderId);
             entity.HasIndex(x => x.CreatedBy);
+            entity.ToTable(x => x.HasCheckConstraint(
+                "CK_Payments_PaymentMethod",
+                BuildInConstraintSql("PaymentMethod", PaymentMethods.All)));
 
             entity.Property(x => x.Amount).HasPrecision(18, 2);
             entity.Property(x => x.PaymentMethod).HasMaxLength(50).IsRequired();
@@ -312,6 +328,9 @@ public class AppDbContext : DbContext
             entity.HasKey(x => x.Id);
             entity.HasIndex(x => x.ProductId);
             entity.HasIndex(x => x.CreatedBy);
+            entity.ToTable(x => x.HasCheckConstraint(
+                "CK_StockTransactions_TransactionType",
+                BuildInConstraintSql("TransactionType", StockTransactionTypes.All)));
 
             entity.Property(x => x.TransactionType).HasMaxLength(30).IsRequired();
             entity.Property(x => x.Quantity).HasPrecision(18, 2);
@@ -330,6 +349,13 @@ public class AppDbContext : DbContext
                 .HasForeignKey(x => x.CreatedBy)
                 .OnDelete(DeleteBehavior.Restrict);
         });
+    }
+
+    private static string BuildInConstraintSql(string columnName, IReadOnlyCollection<string> allowedValues)
+    {
+        var values = string.Join(", ", allowedValues.Select(value => $"'{value.Replace("'", "''")}'"));
+
+        return $"\"{columnName}\" IN ({values})";
     }
 
 }

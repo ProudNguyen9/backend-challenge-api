@@ -82,7 +82,7 @@ VALUES
 -- Sales order: customer buys office supplies and accessories
 INSERT INTO "SalesOrders" ("Id", "OrderNumber", "CustomerId", "CreatedBy", "Status", "PaymentStatus", "OrderDate", "TotalAmount", "Note", "ConfirmedAt", "CancelledAt", "CreatedAt", "UpdatedAt")
 VALUES
-('70000000-0000-0000-0000-000000000001', 'SO-20260716-0001', '10000000-0000-0000-0000-000000000002', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'CONFIRMED', 'PARTIALLY_PAID', '2026-07-16T10:00:00+07:00', 1657000, 'Monthly office supplies order', '2026-07-16T10:10:00+07:00', NULL, '2026-07-16T10:00:00+07:00', NULL);
+('70000000-0000-0000-0000-000000000001', 'SO-20260716-0001', '10000000-0000-0000-0000-000000000002', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'CONFIRMED', 'PARTIAL', '2026-07-16T10:00:00+07:00', 1657000, 'Monthly office supplies order', '2026-07-16T10:10:00+07:00', NULL, '2026-07-16T10:00:00+07:00', NULL);
 
 INSERT INTO "SalesOrderItems" ("Id", "SalesOrderId", "ProductId", "Quantity", "UnitPrice", "LineTotal")
 VALUES
@@ -98,10 +98,10 @@ VALUES
 -- Stock transactions
 INSERT INTO "StockTransactions" ("Id", "ProductId", "CreatedBy", "TransactionType", "Quantity", "QuantityBefore", "QuantityAfter", "ReferenceType", "ReferenceId", "Reason", "CreatedAt")
 VALUES
-('90000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'IN', 30, 0, 30, 'PURCHASE_ORDER', '60000000-0000-0000-0000-000000000001', 'Received A4 paper from supplier', '2026-07-16T09:45:00+07:00'),
-('90000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000003', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'IN', 20, 0, 20, 'PURCHASE_ORDER', '60000000-0000-0000-0000-000000000001', 'Received wireless mouse from supplier', '2026-07-16T09:45:00+07:00'),
-('90000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000005', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'IN', 30, 0, 30, 'PURCHASE_ORDER', '60000000-0000-0000-0000-000000000001', 'Received coffee stock from supplier', '2026-07-16T09:45:00+07:00'),
-('90000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000001', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'OUT', 2, 30, 28, 'SALES_ORDER', '70000000-0000-0000-0000-000000000001', 'Issued A4 paper for sales order', '2026-07-16T10:20:00+07:00'),
-('90000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000003', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'OUT', 3, 20, 17, 'SALES_ORDER', '70000000-0000-0000-0000-000000000001', 'Issued wireless mouse for sales order', '2026-07-16T10:20:00+07:00');
+('90000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'IMPORT', 30, 0, 30, 'PURCHASE_ORDER', '60000000-0000-0000-0000-000000000001', 'Received A4 paper from supplier', '2026-07-16T09:45:00+07:00'),
+('90000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000003', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'IMPORT', 20, 0, 20, 'PURCHASE_ORDER', '60000000-0000-0000-0000-000000000001', 'Received wireless mouse from supplier', '2026-07-16T09:45:00+07:00'),
+('90000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000005', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'IMPORT', 30, 0, 30, 'PURCHASE_ORDER', '60000000-0000-0000-0000-000000000001', 'Received coffee stock from supplier', '2026-07-16T09:45:00+07:00'),
+('90000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000001', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'EXPORT', 2, 30, 28, 'SALES_ORDER', '70000000-0000-0000-0000-000000000001', 'Issued A4 paper for sales order', '2026-07-16T10:20:00+07:00'),
+('90000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000003', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'EXPORT', 3, 20, 17, 'SALES_ORDER', '70000000-0000-0000-0000-000000000001', 'Issued wireless mouse for sales order', '2026-07-16T10:20:00+07:00');
 
 COMMIT;

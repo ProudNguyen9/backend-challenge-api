@@ -106,6 +106,14 @@ public class PurchaseOrderService : IPurchaseOrderService
     {
         var page = request.Page < 1 ? 1 : request.Page;
         var limit = request.Limit < 1 ? 10 : Math.Min(request.Limit, 100);
+        if (request.FromDate.HasValue &&
+                request.ToDate.HasValue &&
+                request.ToDate.Value < request.FromDate.Value)
+            {
+                throw new AppException(
+                    "ToDate must be greater than or equal to FromDate.",
+                    StatusCodes.Status400BadRequest);
+            }
 
         var (orders, totalItems) = await _purchaseOrderRepository.GetPagedAsync(
             request.Status,

@@ -8,6 +8,7 @@ using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using BackendChallenge.Api.Data;
 
 namespace BackendChallenge.Api.Services;
 
@@ -17,10 +18,12 @@ public class PurchaseOrderService : IPurchaseOrderService
     private readonly IInventoryRepository _inventoryRepository;
     private readonly IMapper _mapper;
     private readonly IValidator<CreatePurchaseOrderRequest> _validator;
+    private readonly AppDbContext _dbContext;
 
     public PurchaseOrderService(
         IPurchaseOrderRepository purchaseOrderRepository,
         IInventoryRepository inventoryRepository,
+        AppDbContext dbContext,
         IMapper mapper,
         IValidator<CreatePurchaseOrderRequest> validator)
     {
@@ -28,6 +31,7 @@ public class PurchaseOrderService : IPurchaseOrderService
         _inventoryRepository = inventoryRepository;
         _mapper = mapper;
         _validator = validator;
+        _dbContext = dbContext;
     }
 
     public async Task<PurchaseOrderResponse> CreateAsync(
@@ -124,77 +128,106 @@ public class PurchaseOrderService : IPurchaseOrderService
     }
 
     public async Task<PurchaseOrderResponse> ConfirmAsync(
-        Guid id,
-        Guid userId,
-        CancellationToken cancellationToken = default)
+    Guid id,
+    Guid userId,
+    CancellationToken cancellationToken = default)
     {
-        var order = await _purchaseOrderRepository.GetByIdAsync(id, cancellationToken);
+        await using var transaction = await _dbContext.Database
+            .BeginTransactionAsync(cancellationToken);
 
-        if (order is null)
+        try
         {
-            throw new AppException("Purchase order not found.", StatusCodes.Status404NotFound);
-        }
+            var order = await _purchaseOrderRepository.GetByIdForUpdateAsync(
+                id,
+                cancellationToken);
 
-        if (order.Status == OrderStatuses.Confirmed)
-        {
-            throw new AppException("Purchase order is already confirmed.", StatusCodes.Status400BadRequest);
-        }
-
-        if (order.Status == OrderStatuses.Cancelled)
-        {
-            throw new AppException("Cancelled purchase order cannot be confirmed.", StatusCodes.Status400BadRequest);
-        }
-
-        foreach (var item in order.Items)
-        {
-            var inventory = await _inventoryRepository
-                .GetByProductIdAsync(item.ProductId, cancellationToken);
-
-            var quantityBefore = inventory?.Quantity ?? 0;
-            var quantityAfter = quantityBefore + item.Quantity;
-
-            if (inventory is null)
+            if (order is null)
             {
-                inventory = new Inventory
+                throw new AppException(
+                    "Purchase order not found.",
+                    StatusCodes.Status404NotFound);
+            }
+
+            if (order.Status == OrderStatuses.Confirmed)
+            {
+                throw new AppException(
+                    "Purchase order is already confirmed.",
+                    StatusCodes.Status400BadRequest);
+            }
+
+            if (order.Status == OrderStatuses.Cancelled)
+            {
+                throw new AppException(
+                    "Cancelled purchase order cannot be confirmed.",
+                    StatusCodes.Status400BadRequest);
+            }
+
+            foreach (var item in order.Items)
+            {
+                var inventory = await _inventoryRepository.GetByProductIdAsync(
+                    item.ProductId,
+                    cancellationToken);
+
+                var quantityBefore = inventory?.Quantity ?? 0;
+                var quantityAfter = quantityBefore + item.Quantity;
+
+                if (inventory is null)
                 {
-                    ProductId = item.ProductId,
-                    Quantity = quantityAfter,
-                    UpdatedAt = DateTimeOffset.UtcNow
-                };
+                    inventory = new Inventory
+                    {
+                        ProductId = item.ProductId,
+                        Quantity = quantityAfter,
+                        UpdatedAt = DateTimeOffset.UtcNow
+                    };
 
-                await _inventoryRepository.AddInventoryAsync(inventory, cancellationToken);
+                    await _inventoryRepository.AddInventoryAsync(
+                        inventory,
+                        cancellationToken);
+                }
+                else
+                {
+                    inventory.Quantity = quantityAfter;
+                    inventory.UpdatedAt = DateTimeOffset.UtcNow;
+
+                    await _inventoryRepository.UpdateInventoryAsync(
+                        inventory,
+                        cancellationToken);
+                }
+
+                await _inventoryRepository.AddTransactionAsync(
+                    new StockTransaction
+                    {
+                        ProductId = item.ProductId,
+                        CreatedBy = userId,
+                        TransactionType = StockTransactionTypes.Import,
+                        Quantity = item.Quantity,
+                        QuantityBefore = quantityBefore,
+                        QuantityAfter = quantityAfter,
+                        ReferenceType = ReferenceTypes.PurchaseOrder,
+                        ReferenceId = order.Id,
+                        Reason = $"Confirm purchase order {order.OrderNumber}"
+                    },
+                    cancellationToken);
             }
-            else
-            {
-                inventory.Quantity = quantityAfter;
-                inventory.UpdatedAt = DateTimeOffset.UtcNow;
 
-                await _inventoryRepository.UpdateInventoryAsync(inventory, cancellationToken);
-            }
+            order.Status = OrderStatuses.Confirmed;
+            order.ConfirmedAt = DateTimeOffset.UtcNow;
+            order.UpdatedAt = DateTimeOffset.UtcNow;
+            order.UpdatedBy = userId;
 
-            await _inventoryRepository.AddTransactionAsync(new StockTransaction
-            {
-                ProductId = item.ProductId,
-                CreatedBy = userId,
-                TransactionType = StockTransactionTypes.Import,
-                Quantity = item.Quantity,
-                QuantityBefore = quantityBefore,
-                QuantityAfter = quantityAfter,
-                ReferenceType = ReferenceTypes.PurchaseOrder,
-                ReferenceId = order.Id,
-                Reason = $"Confirm purchase order {order.OrderNumber}"
-            }, cancellationToken);
+            await _purchaseOrderRepository.SaveChangesAsync(cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return _mapper.Map<PurchaseOrderResponse>(order);
         }
-
-        order.Status = OrderStatuses.Confirmed;
-        order.ConfirmedAt = DateTimeOffset.UtcNow;
-        order.UpdatedAt = DateTimeOffset.UtcNow;
-        order.UpdatedBy = userId;
-
-        await _purchaseOrderRepository.SaveChangesAsync(cancellationToken);
-
-        return _mapper.Map<PurchaseOrderResponse>(order);
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
+
 
     public async Task<PurchaseOrderResponse> CancelAsync(
         Guid id,

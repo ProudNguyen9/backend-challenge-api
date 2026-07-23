@@ -78,6 +78,21 @@ public class PurchaseOrderRepository : IPurchaseOrderRepository
 
         return (items, totalItems);
     }
+    public Task<PurchaseOrder?> GetByIdForUpdateAsync(
+    Guid id,
+    CancellationToken cancellationToken = default)
+{
+    return _dbContext.PurchaseOrders
+        .FromSqlInterpolated($@"
+            SELECT *
+            FROM ""PurchaseOrders""
+            WHERE ""Id"" = {id}
+            FOR UPDATE")
+        .Include(x => x.Items)
+        .Include(x => x.Supplier)
+        .FirstOrDefaultAsync(cancellationToken);
+}
+
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {

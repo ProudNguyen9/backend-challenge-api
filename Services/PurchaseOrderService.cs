@@ -16,6 +16,7 @@ public class PurchaseOrderService : IPurchaseOrderService
 {
     private readonly IPurchaseOrderRepository _purchaseOrderRepository;
     private readonly IInventoryRepository _inventoryRepository;
+    private readonly IProductRepository _productRepository;
     private readonly IMapper _mapper;
     private readonly IValidator<CreatePurchaseOrderRequest> _validator;
     private readonly AppDbContext _dbContext;
@@ -23,12 +24,14 @@ public class PurchaseOrderService : IPurchaseOrderService
     public PurchaseOrderService(
         IPurchaseOrderRepository purchaseOrderRepository,
         IInventoryRepository inventoryRepository,
+        IProductRepository productRepository,
         AppDbContext dbContext,
         IMapper mapper,
         IValidator<CreatePurchaseOrderRequest> validator)
     {
         _purchaseOrderRepository = purchaseOrderRepository;
         _inventoryRepository = inventoryRepository;
+        _productRepository = productRepository;
         _mapper = mapper;
         _validator = validator;
         _dbContext = dbContext;
@@ -49,15 +52,24 @@ public class PurchaseOrderService : IPurchaseOrderService
             throw new AppException("Supplier not found.", StatusCodes.Status404NotFound);
         }
 
-        foreach (var item in request.Items)
-        {
-            var productExists = await _inventoryRepository
-                .ProductExistsAsync(item.ProductId, cancellationToken);
+        var productIds = request.Items
+     .Select(x => x.ProductId)
+     .Distinct()
+     .ToList();
 
-            if (!productExists)
-            {
-                throw new AppException("Product not found.", StatusCodes.Status404NotFound);
-            }
+        var existingProductIds = await _productRepository.GetExistingIdsAsync(
+            productIds,
+            cancellationToken);
+
+        var missingProductIds = productIds
+            .Except(existingProductIds)
+            .ToList();
+
+        if (missingProductIds.Count > 0)
+        {
+            throw new AppException(
+                "One or more products were not found.",
+                StatusCodes.Status404NotFound);
         }
 
         var purchaseOrder = new PurchaseOrder

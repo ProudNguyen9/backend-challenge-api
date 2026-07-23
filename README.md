@@ -192,3 +192,15 @@ The user can still log in and receive a JWT access token, but the token will not
 APIs protected by role-based policies such as `AdminOnly`, `CanManageInventory`, `CanCreateSalesOrder`, and `CanViewAccounting` require appropriate roles. A newly registered user without roles will not be able to access those APIs and will receive `403 Forbidden`.
 
 Roles should be assigned by an administrator through the role management APIs.
+
+## Purchase Order Cancellation Rule
+
+A purchase order can only be cancelled while it is still in `DRAFT` status.
+
+Once a purchase order is confirmed, the system imports the ordered quantities into inventory and creates stock transaction records. Therefore, cancelling a confirmed purchase order is blocked to prevent inventory inconsistency.
+
+Attempting to cancel a confirmed purchase order returns `400 Bad Request` with the message:
+
+`Confirmed purchase order cannot be cancelled.`
+
+If business requirements later allow cancelling confirmed purchase orders, the system must implement inventory reversal and corresponding stock transaction logs inside a database transaction.

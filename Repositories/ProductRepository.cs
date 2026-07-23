@@ -157,4 +157,14 @@ public class ProductRepository : IProductRepository
         _dbContext.Products.Update(product);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
+    public Task<List<Guid>> GetExistingIdsAsync(
+    IReadOnlyCollection<Guid> productIds,
+    CancellationToken cancellationToken = default)
+    {
+        return _dbContext.Products
+            .Where(x => productIds.Contains(x.Id) && !x.IsDeleted && x.IsActive)
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+    }
+
 }

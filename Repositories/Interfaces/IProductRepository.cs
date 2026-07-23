@@ -49,4 +49,7 @@ public interface IProductRepository
     Task DeleteAsync(
         Product product,
         CancellationToken cancellationToken = default);
+    Task<List<Guid>> GetExistingIdsAsync(
+    IReadOnlyCollection<Guid> productIds,
+    CancellationToken cancellationToken = default);
 }

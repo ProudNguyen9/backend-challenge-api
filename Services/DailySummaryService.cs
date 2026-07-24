@@ -1,0 +1,129 @@
+using BackendChallenge.Api.Models.Dtos.Jobs;
+using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Repositories.Interfaces;
+using BackendChallenge.Api.Services.Interfaces;
+
+namespace BackendChallenge.Api.Services;
+
+public class DailySummaryService : IDailySummaryService
+{
+    private readonly IDailySummaryRepository _dailySummaryRepository;
+    private readonly IInventoryRepository _inventoryRepository;
+
+    public DailySummaryService(
+        IDailySummaryRepository dailySummaryRepository,
+        IInventoryRepository inventoryRepository)
+    {
+        _dailySummaryRepository = dailySummaryRepository;
+        _inventoryRepository = inventoryRepository;
+    }
+
+    public async Task<DailySummaryJobResult> GenerateDailySummaryAsync(
+        DateOnly summaryDate,
+        CancellationToken cancellationToken = default)
+    {
+        var executedAt = DateTimeOffset.UtcNow;
+
+        var existingSummary = await _dailySummaryRepository.GetBySummaryDateAsync(
+            summaryDate,
+            cancellationToken);
+
+        if (existingSummary is not null)
+        {
+            return new DailySummaryJobResult
+            {
+                SummaryDate = existingSummary.SummaryDate,
+                TotalOrders = existingSummary.TotalOrders,
+                TotalRevenue = existingSummary.TotalRevenue,
+                PaidOrders = existingSummary.PaidOrders,
+                UnpaidOrders = existingSummary.UnpaidOrders,
+                PartiallyPaidOrders = existingSummary.PartiallyPaidOrders,
+                LowStockProducts = existingSummary.LowStockProducts,
+                ExecutedAt = existingSummary.ExecutedAt,
+                Status = "SKIPPED",
+                ErrorMessage = "Daily summary already exists."
+            };
+        }
+
+        try
+        {
+            var salesOrders = await _dailySummaryRepository.GetSalesOrdersByDateAsync(
+                summaryDate,
+                cancellationToken);
+
+            var (_, lowStockProducts) = await _inventoryRepository.GetLowStockInventoriesAsync(
+                page: 1,
+                limit: 1,
+                cancellationToken);
+
+            var totalOrders = salesOrders.Count;
+            var totalRevenue = salesOrders.Sum(order => order.TotalAmount);
+            var paidOrders = salesOrders.Count(order => order.PaymentStatus == "PAID");
+            var unpaidOrders = salesOrders.Count(order => order.PaymentStatus == "UNPAID");
+            var partiallyPaidOrders = salesOrders.Count(order => order.PaymentStatus == "PARTIAL");
+
+
+            var dailySummary = new DailySummary
+            {
+                SummaryDate = summaryDate,
+                TotalOrders = totalOrders,
+                TotalRevenue = totalRevenue,
+                PaidOrders = paidOrders,
+                UnpaidOrders = unpaidOrders,
+                PartiallyPaidOrders = partiallyPaidOrders,
+                LowStockProducts = lowStockProducts,
+                ExecutedAt = executedAt,
+                Status = "SUCCESS"
+            };
+
+            _dailySummaryRepository.Add(dailySummary);
+            await _dailySummaryRepository.SaveChangesAsync(cancellationToken);
+
+            return new DailySummaryJobResult
+            {
+                SummaryDate = summaryDate,
+                TotalOrders = totalOrders,
+                TotalRevenue = totalRevenue,
+                PaidOrders = paidOrders,
+                UnpaidOrders = unpaidOrders,
+                PartiallyPaidOrders = partiallyPaidOrders,
+                LowStockProducts = lowStockProducts,
+                ExecutedAt = executedAt,
+                Status = "SUCCESS"
+            };
+        }
+        catch (Exception exception)
+        {
+            var failedSummary = new DailySummary
+            {
+                SummaryDate = summaryDate,
+                TotalOrders = 0,
+                TotalRevenue = 0,
+                PaidOrders = 0,
+                UnpaidOrders = 0,
+                PartiallyPaidOrders = 0,
+                LowStockProducts = 0,
+                ExecutedAt = executedAt,
+                Status = "FAILED",
+                ErrorMessage = exception.Message
+            };
+
+            _dailySummaryRepository.Add(failedSummary);
+            await _dailySummaryRepository.SaveChangesAsync(cancellationToken);
+
+            return new DailySummaryJobResult
+            {
+                SummaryDate = summaryDate,
+                TotalOrders = 0,
+                TotalRevenue = 0,
+                PaidOrders = 0,
+                UnpaidOrders = 0,
+                PartiallyPaidOrders = 0,
+                LowStockProducts = 0,
+                ExecutedAt = executedAt,
+                Status = "FAILED",
+                ErrorMessage = exception.Message
+            };
+        }
+    }
+}

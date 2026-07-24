@@ -1,4 +1,5 @@
 using BackendChallenge.Api.Models.Dtos.Reports;
+using BackendChallenge.Api.Models.Responses;
 
 namespace BackendChallenge.Api.Services.Interfaces;
 
@@ -9,7 +10,8 @@ public interface IReportService
         DateTimeOffset? toDate,
         CancellationToken cancellationToken = default);
 
-    Task<IEnumerable<LowStockProductResponse>> GetLowStockReportAsync(
+    Task<PagedResponse<LowStockProductResponse>> GetLowStockReportAsync(
+        LowStockReportQueryRequest request,
         CancellationToken cancellationToken = default);
 
     Task<byte[]> ExportSalesReportExcelAsync(

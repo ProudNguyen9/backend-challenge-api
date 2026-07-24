@@ -109,14 +109,26 @@ public class InventoryRepository : IInventoryRepository
         _dbContext.ChangeTracker.Clear();
     }
 
-    public Task<List<Inventory>> GetLowStockInventoriesAsync(CancellationToken cancellationToken)
+    public async Task<(List<Inventory> Items, int TotalItems)> GetLowStockInventoriesAsync(
+        int page,
+        int limit,
+        CancellationToken cancellationToken)
     {
-        return _dbContext.Inventory
+        var query = _dbContext.Inventory
             .Include(i => i.Product)
             .AsNoTracking()
-            .Where(i => i.Quantity <= i.Product.MinimumStock)
+            .Where(i => i.Quantity <= i.Product.MinimumStock);
+
+        var totalItems = await query.CountAsync(cancellationToken);
+
+        var items = await query
             .OrderBy(i => i.Quantity)
+            .ThenBy(i => i.Product.Name)
+            .Skip((page - 1) * limit)
+            .Take(limit)
             .ToListAsync(cancellationToken);
+
+        return (items, totalItems);
     }
 
     public Task UpdateInventoryAsync(

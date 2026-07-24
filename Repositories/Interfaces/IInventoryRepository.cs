@@ -21,6 +21,9 @@ public interface IInventoryRepository
         CancellationToken cancellationToken);
     Task AddTransactionAsync(StockTransaction transaction, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
-    Task<List<Inventory>> GetLowStockInventoriesAsync(CancellationToken cancellationToken);
+    Task<(List<Inventory> Items, int TotalItems)> GetLowStockInventoriesAsync(
+        int page,
+        int limit,
+        CancellationToken cancellationToken);
     void ClearTrackedChanges();
 }

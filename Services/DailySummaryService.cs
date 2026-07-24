@@ -8,10 +8,14 @@ namespace BackendChallenge.Api.Services;
 public class DailySummaryService : IDailySummaryService
 {
     private readonly IDailySummaryRepository _dailySummaryRepository;
+    private readonly IInventoryRepository _inventoryRepository;
 
-    public DailySummaryService(IDailySummaryRepository dailySummaryRepository)
+    public DailySummaryService(
+        IDailySummaryRepository dailySummaryRepository,
+        IInventoryRepository inventoryRepository)
     {
         _dailySummaryRepository = dailySummaryRepository;
+        _inventoryRepository = inventoryRepository;
     }
 
     public async Task<DailySummaryJobResult> GenerateDailySummaryAsync(
@@ -47,7 +51,9 @@ public class DailySummaryService : IDailySummaryService
                 summaryDate,
                 cancellationToken);
 
-            var lowStockProducts = await _dailySummaryRepository.CountLowStockProductsAsync(
+            var (_, lowStockProducts) = await _inventoryRepository.GetLowStockInventoriesAsync(
+                page: 1,
+                limit: 1,
                 cancellationToken);
 
             var totalOrders = salesOrders.Count;

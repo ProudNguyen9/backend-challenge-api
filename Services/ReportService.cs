@@ -1,6 +1,7 @@
 using BackendChallenge.Api.Exceptions;
 using BackendChallenge.Api.Models.Dtos.Reports;
 using BackendChallenge.Api.Models.Entities;
+using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
 using ClosedXML.Excel;
@@ -48,14 +49,19 @@ public class ReportService : IReportService
                 : totalRevenue / totalOrders
         };
     }
-    public async Task<IEnumerable<LowStockProductResponse>> GetLowStockReportAsync(
+    public async Task<PagedResponse<LowStockProductResponse>> GetLowStockReportAsync(
+        LowStockReportQueryRequest request,
         CancellationToken cancellationToken = default)
     {
+        var page = request.Page < 1 ? 1 : request.Page;
+        var limit = request.Limit < 1 ? 10 : Math.Min(request.Limit, 100);
 
-        var lowStockInventories = await _inventoryRepository.GetLowStockInventoriesAsync(
+        var (lowStockInventories, totalItems) = await _inventoryRepository.GetLowStockInventoriesAsync(
+            page,
+            limit,
             cancellationToken);
 
-        return lowStockInventories
+        var items = lowStockInventories
             .OrderBy(i => i.Quantity)
             .Select(i => new LowStockProductResponse
             {
@@ -66,7 +72,21 @@ public class ReportService : IReportService
                 MinimumStock = i.Product?.MinimumStock ?? 0,
                 UpdatedAt = i.UpdatedAt,
                 Threshold = i.Product?.MinimumStock ?? 0
-            });
+            })
+            .ToList();
+
+        var totalPages = (int)Math.Ceiling(totalItems / (double)limit);
+
+        return new PagedResponse<LowStockProductResponse>
+        {
+            Items = items,
+            Page = page,
+            Limit = limit,
+            TotalItems = totalItems,
+            TotalPages = totalPages,
+            HasNextPage = page < totalPages,
+            HasPreviousPage = page > 1
+        };
     }
     public async Task<byte[]> ExportSalesReportExcelAsync(
     DateTimeOffset? fromDate,

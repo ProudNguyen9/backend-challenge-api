@@ -109,6 +109,16 @@ public class InventoryRepository : IInventoryRepository
         _dbContext.ChangeTracker.Clear();
     }
 
+    public Task<List<Inventory>> GetLowStockInventoriesAsync(CancellationToken cancellationToken)
+    {
+        return _dbContext.Inventory
+            .Include(i => i.Product)
+            .AsNoTracking()
+            .Where(i => i.Quantity <= i.Product.MinimumStock)
+            .OrderBy(i => i.Quantity)
+            .ToListAsync(cancellationToken);
+    }
+
     public Task UpdateInventoryAsync(
      Inventory inventory,
      CancellationToken cancellationToken

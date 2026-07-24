@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text;
+using BackendChallenge.Api.BackgroundJobs;
 using BackendChallenge.Api.Data;
 using BackendChallenge.Api.Middlewares;
 using BackendChallenge.Api.Models.Constants;
@@ -93,6 +94,8 @@ builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IPurchaseOrderRepository, PurchaseOrderRepository>();
 builder.Services.AddScoped<ISalesOrderRepository, SalesOrderRepository>();
 builder.Services.AddScoped<IRoleRepository, RoleRepository>();
+builder.Services.AddScoped<IReportRepository, ReportRepository>();
+builder.Services.AddScoped<IDailySummaryRepository, DailySummaryRepository>();
 
 builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<ISupplierService, SupplierService>();
@@ -104,6 +107,9 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
 builder.Services.AddScoped<ISalesOrderService, SalesOrderService>();
 builder.Services.AddScoped<IRoleService, RoleService>();
+builder.Services.AddScoped<IReportService, ReportService>();
+builder.Services.AddScoped<IDailySummaryService, DailySummaryService>();
+builder.Services.AddHostedService<DailySummaryBackgroundJob>();
 
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
 

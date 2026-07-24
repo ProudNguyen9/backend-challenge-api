@@ -314,3 +314,68 @@ Attempting to cancel a confirmed sales order returns `400 Bad Request` with the 
 ```text
 Confirmed sales order cannot be cancelled.
 ```
+
+## Challenge 11: Report, Export and Background Job
+
+Challenge 11 adds basic administration reports, sales report export, and a daily summary background job.
+
+### Report APIs
+
+Available report endpoints:
+
+```http
+GET /api/reports/revenue?fromDate=&toDate=
+GET /api/reports/inventory-low-stock
+GET /api/reports/sales/export
+POST /api/jobs/daily-summary/run
+```
+
+Revenue report calculates total confirmed sales orders, total revenue, and average order value for the optional date range.
+
+Low-stock report returns products where current inventory quantity is less than or equal to the product minimum stock level.
+
+Sales export generates an Excel report from `Template_Report/Sales_Report_Template.xlsx` and returns it as a downloadable file.
+
+### Daily Summary Background Job
+
+The application includes a daily background job for generating summary data.
+
+The job is implemented with ASP.NET Core `BackgroundService` in `BackgroundJobs/DailySummaryBackgroundJob.cs` and registered in `Program.cs` using `AddHostedService`.
+
+The job runs automatically every day at **16:40 Vietnam time** using the `SE Asia Standard Time` time zone.
+
+Automatic execution flow:
+
+1. The application starts.
+2. `DailySummaryBackgroundJob` starts with the ASP.NET Core host.
+3. The job calculates the delay until 16:40 Vietnam time.
+4. The job waits using `Task.Delay`.
+5. A scoped `IDailySummaryService` is resolved.
+6. The service generates the daily summary for the current date.
+7. Existing summary data for the same date is skipped to avoid duplicate records.
+8. The result is logged.
+
+Manual execution is available through:
+
+```http
+POST /api/jobs/daily-summary/run
+```
+
+### Summary Data
+
+The `DailySummaries` table stores:
+
+- `SummaryDate`
+- `TotalOrders`
+- `TotalRevenue`
+- `PaidOrders`
+- `UnpaidOrders`
+- `PartiallyPaidOrders`
+- `LowStockProducts`
+- `ExecutedAt`
+- `Status`
+- `ErrorMessage`
+
+### Logging
+
+The background job logs startup, next scheduled delay, successful execution results, and unexpected errors. When an exception occurs, the job logs the error through `ILogger` and continues waiting for the next scheduled execution.

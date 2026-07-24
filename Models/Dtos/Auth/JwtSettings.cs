@@ -8,7 +8,7 @@ public sealed class JwtSettings
 
     public string Audience { get; set; } = string.Empty;
 
-    public int ExpireMinutes { get; set; } = 60;
+    public int ExpireMinutes { get; set; } = 3;
 
     public int RefreshTokenExpireDays { get; set; } = 7;
 }

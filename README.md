@@ -277,13 +277,17 @@ Use the seeded admin account to assign roles to test users, then log in as each 
 | Role | Test action | Expected result |
 | --- | --- | --- |
 | `ADMIN` | Call role assignment APIs: `POST /api/users/{id}/roles`, `PUT /api/users/{id}/roles`, `DELETE /api/users/{id}/roles` | Success because `ADMIN` has full role management permission |
-| `ADMIN` | Create sales order, manage inventory, approve orders, and access payment APIs | Success because `ADMIN` is allowed by all main role-based policies |
-| `MANAGER` | Confirm or cancel sales orders and purchase orders | Success because `MANAGER` is allowed by `CanApproveOrders` |
+| `ADMIN` | Create sales order, import/export inventory, confirm/cancel orders, and access payment APIs | Success because `ADMIN` is allowed by all main role-based policies |
+| `MANAGER` | Confirm or cancel sales orders: `POST /api/sales-orders/{id}/confirm`, `POST /api/sales-orders/{id}/cancel` | Success because `MANAGER` is allowed by `CanApproveOrders` |
+| `MANAGER` | Confirm or cancel purchase orders: `POST /api/purchase-orders/{id}/confirm`, `POST /api/purchase-orders/{id}/cancel` | Success because `MANAGER` is allowed by `CanApproveOrders` |
 | `MANAGER` | Call role assignment APIs | `403 Forbidden` because `MANAGER` is not allowed by `AdminOnly` |
-| `STAFF` | Create a sales order | Success because `STAFF` is allowed by `CanCreateSalesOrder` |
-| `STAFF` | Import inventory or export inventory | Success because `STAFF` is allowed by `CanManageInventory` |
+| `STAFF` | Create a sales order: `POST /api/sales-orders` | Success because `STAFF` is allowed by `CanCreateSalesOrder` |
+| `STAFF` | Import inventory: `POST /api/inventory/import` | Success because `STAFF` is allowed by `CanManageInventory` |
+| `STAFF` | Export inventory: `POST /api/inventory/export` | Success because `STAFF` is allowed by `CanManageInventory` |
+| `STAFF` | View inventory: `GET /api/inventory/products/{productId}`, `GET /api/inventory/transactions` | Success because `STAFF` is allowed by `CanViewInventory` |
 | `STAFF` | Confirm or cancel sales orders and purchase orders | `403 Forbidden` because `STAFF` is not allowed by `CanApproveOrders` |
-| `ACCOUNTANT` | View or create sales order payments | Success because `ACCOUNTANT` is allowed by `CanViewAccounting` |
+| `ACCOUNTANT` | View sales order payments: `GET /api/sales-orders/{id}/payments` | Success because `ACCOUNTANT` is allowed by `CanViewAccounting` |
+| `ACCOUNTANT` | Create sales order payments: `POST /api/sales-orders/{id}/payments` | Success because current payment APIs use `CanViewAccounting` |
 | `ACCOUNTANT` | Create sales orders or manage inventory | `403 Forbidden` because `ACCOUNTANT` is not allowed by `CanCreateSalesOrder` or `CanManageInventory` |
 | User without role | Call any API protected by a role-based policy | `403 Forbidden` because the access token does not contain any role claim |
 

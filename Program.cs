@@ -173,6 +173,61 @@ builder.Services.AddAuthorization(options =>
 
 var app = builder.Build();
 
+using (var scope = app.Services.CreateScope())
+{
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+
+    try
+    {
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        await dbContext.Database.MigrateAsync();
+
+        logger.LogInformation("Database migrations applied successfully.");
+
+        var sampleDataAlreadySeeded = await dbContext.Customers
+            .AnyAsync(customer => customer.Code == "CUS-001");
+
+        if (sampleDataAlreadySeeded)
+        {
+            logger.LogInformation("Sample data has already been seeded. Skipping sample_data.sql.");
+        }
+        else
+        {
+            var sampleDataPath = Path.Combine(
+                AppContext.BaseDirectory,
+                "database",
+                "sample_data.sql");
+
+            if (!File.Exists(sampleDataPath))
+            {
+                sampleDataPath = Path.Combine(
+                    Directory.GetCurrentDirectory(),
+                    "database",
+                    "sample_data.sql");
+            }
+
+            if (!File.Exists(sampleDataPath))
+            {
+                logger.LogWarning("Sample data file was not found. Skipping sample data seeding.");
+            }
+            else
+            {
+                var sampleDataSql = await File.ReadAllTextAsync(sampleDataPath);
+
+                await dbContext.Database.ExecuteSqlRawAsync(sampleDataSql);
+
+                logger.LogInformation("Sample data seeded successfully from {SampleDataPath}.", sampleDataPath);
+            }
+        }
+    }
+    catch (Exception exception)
+    {
+        logger.LogError(exception, "An error occurred while initializing the database.");
+        throw;
+    }
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();

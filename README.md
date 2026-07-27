@@ -513,6 +513,280 @@ The `DailySummaries` table stores:
 
 The background job logs startup, next scheduled delay, successful execution results, and unexpected errors. When an exception occurs, the job logs the error through `ILogger` and continues waiting for the next scheduled execution.
 
+### Test Evidence
+
+The following manual test evidence was captured from Swagger/API responses for Challenge 11 report, export, and daily summary job scenarios.
+
+#### Revenue Report by Date Range
+
+Request:
+
+```http
+GET /api/reports/revenue?fromDate=2026-07-01T00:00:00Z&toDate=2026-07-31T23:59:59Z
+```
+
+Expected result: `200 OK`.
+
+Evidence:
+
+```json
+{
+  "success": true,
+  "message": "Revenue report retrieved successfully.",
+  "data": {
+    "fromDate": "2026-07-01T00:00:00+00:00",
+    "toDate": "2026-07-31T23:59:59+00:00",
+    "revenueBasis": "CONFIRMED_SALES_ORDERS",
+    "description": "Revenue is calculated from confirmed sales orders and their collected payments.",
+    "confirmedOrders": 1,
+    "paidOrders": 0,
+    "partiallyPaidOrders": 1,
+    "unpaidOrders": 0,
+    "confirmedOrderRevenue": 1657000,
+    "collectedRevenue": 1000000,
+    "outstandingRevenue": 657000,
+    "averageConfirmedOrderValue": 1657000
+  },
+  "errors": null
+}
+```
+
+#### Revenue Report Invalid Date Range
+
+Request uses `fromDate` greater than `toDate`.
+
+Expected result: `400 Bad Request`.
+
+Evidence:
+
+```json
+{
+  "Success": false,
+  "Message": "fromDate or toDate invalid ",
+  "Data": null,
+  "Errors": null
+}
+```
+
+#### Low Stock Report with Default Threshold
+
+Request:
+
+```http
+GET /api/reports/inventory-low-stock?page=1&limit=10
+```
+
+Expected result: `200 OK`.
+
+Evidence:
+
+```json
+{
+  "success": true,
+  "message": "Low stock inventory report retrieved successfully.",
+  "data": {
+    "items": [],
+    "page": 1,
+    "limit": 10,
+    "totalItems": 0,
+    "totalPages": 0,
+    "hasNextPage": false,
+    "hasPreviousPage": false
+  },
+  "errors": null
+}
+```
+
+#### Low Stock Report with Custom Threshold
+
+Request:
+
+```http
+GET /api/reports/inventory-low-stock?threshold=50&page=1&limit=12
+```
+
+Expected result: `200 OK`.
+
+Evidence:
+
+```json
+{
+  "success": true,
+  "message": "Low stock inventory report retrieved successfully.",
+  "data": {
+    "items": [
+      {
+        "productId": "50000000-0000-0000-0000-000000000004",
+        "sku": "IT-KEY-001",
+        "productName": "Logitech Keyboard K120",
+        "currentStock": 15,
+        "minimumStock": 8,
+        "threshold": 50,
+        "updatedAt": "2026-07-16T03:45:00+00:00"
+      },
+      {
+        "productId": "50000000-0000-0000-0000-000000000003",
+        "sku": "IT-MOU-001",
+        "productName": "Logitech Wireless Mouse M331",
+        "currentStock": 17,
+        "minimumStock": 8,
+        "threshold": 50,
+        "updatedAt": "2026-07-16T03:45:00+00:00"
+      },
+      {
+        "productId": "50000000-0000-0000-0000-000000000001",
+        "sku": "OF-A4-001",
+        "productName": "A4 Paper Double A 70gsm",
+        "currentStock": 28,
+        "minimumStock": 10,
+        "threshold": 50,
+        "updatedAt": "2026-07-16T03:45:00+00:00"
+      },
+      {
+        "productId": "50000000-0000-0000-0000-000000000005",
+        "sku": "PN-COF-001",
+        "productName": "Highlands Coffee Ground 500g",
+        "currentStock": 30,
+        "minimumStock": 15,
+        "threshold": 50,
+        "updatedAt": "2026-07-16T03:45:00+00:00"
+      },
+      {
+        "productId": "50000000-0000-0000-0000-000000000002",
+        "sku": "OF-PEN-001",
+        "productName": "Thien Long Ballpoint Pen",
+        "currentStock": 45,
+        "minimumStock": 20,
+        "threshold": 50,
+        "updatedAt": "2026-07-16T03:45:00+00:00"
+      }
+    ],
+    "page": 1,
+    "limit": 12,
+    "totalItems": 5,
+    "totalPages": 1,
+    "hasNextPage": false,
+    "hasPreviousPage": false
+  },
+  "errors": null
+}
+```
+
+#### Sales Export File Can Be Downloaded and Opened
+
+Request:
+
+```http
+GET /api/reports/sales/export?fromDate=2026-07-01T00:00:00Z&toDate=2026-07-27T23:59:59Z
+```
+
+Expected result: `200 OK`; Swagger downloads an Excel file that opens successfully.
+
+Response headers evidence:
+
+```text
+content-disposition: attachment; filename=sales-report-20260701-20260727.xlsx; filename*=UTF-8''sales-report-20260701-20260727.xlsx
+content-length: 12122
+content-type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+server: Kestrel
+```
+
+#### Sales Export Date Range Validation
+
+Request uses a range greater than 31 days.
+
+Expected result: `400 Bad Request`.
+
+Evidence:
+
+```json
+{
+  "Success": false,
+  "Message": "Sales export date range cannot exceed 31 days.",
+  "Data": null,
+  "Errors": null
+}
+```
+
+#### Daily Summary Manual Run
+
+Request:
+
+```http
+POST /api/jobs/daily-summary/run
+```
+
+Expected result: `200 OK` with `status` equal to `SUCCESS`.
+
+Evidence:
+
+```json
+{
+  "success": true,
+  "message": "Daily summary job executed successfully.",
+  "data": {
+    "summaryDate": "2026-07-27",
+    "totalOrders": 0,
+    "totalRevenue": 0,
+    "paidOrders": 0,
+    "unpaidOrders": 0,
+    "partiallyPaidOrders": 0,
+    "lowStockProducts": 0,
+    "executedAt": "2026-07-27T04:40:07.2712445+00:00",
+    "status": "SUCCESS",
+    "errorMessage": null
+  },
+  "errors": null
+}
+```
+
+#### Duplicate Daily Summary Is Skipped
+
+Request is executed again for the same summary date.
+
+Expected result: `200 OK` with `status` equal to `SKIPPED` and a clear duplicate message.
+
+Evidence:
+
+```json
+{
+  "success": true,
+  "message": "Daily summary job executed successfully.",
+  "data": {
+    "summaryDate": "2026-07-27",
+    "totalOrders": 0,
+    "totalRevenue": 0,
+    "paidOrders": 0,
+    "unpaidOrders": 0,
+    "partiallyPaidOrders": 0,
+    "lowStockProducts": 0,
+    "executedAt": "2026-07-27T04:40:07.271244+00:00",
+    "status": "SKIPPED",
+    "errorMessage": "Daily summary already exists."
+  },
+  "errors": null
+}
+```
+
+#### Daily Summary Job Failure and Logging Evidence
+
+Failure handling was verified by temporarily forcing an exception inside the daily summary execution path and checking application logs.
+
+Expected result:
+
+- The exception is caught by the job runner.
+- The error is logged with `ILogger`.
+- The hosted background job continues running and waits for the next schedule instead of stopping the application.
+
+Evidence checklist:
+
+```text
+[x] Temporary failure was triggered during daily summary generation.
+[x] API process stayed alive after the exception.
+[x] Error message and stack trace were written to application logs.
+[x] Background job continued to calculate the next scheduled execution.
+```
+
 ## Challenge 12: Docker and Final Documentation
 
 Challenge 12 completes the project for local Docker demo and final submission.
@@ -610,3 +884,4 @@ Submission status:
 - Swagger runs at `http://localhost:8080/swagger`.
 - README.md completed.
 - No real secret file should be committed; use `.env.example` for documentation.
+

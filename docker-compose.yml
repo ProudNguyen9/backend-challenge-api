@@ -10,11 +10,18 @@ services:
       - "8080:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=backend_challenge_db;Username=postgres;Password=${POSTGRES_PASSWORD:-123456}
+      HttpsRedirection__Enabled: false
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=backend_challenge_db;Username=postgres;Password=${POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   postgres:
     container_name: backend_challenge_postgres
@@ -26,7 +33,7 @@ services:
     environment:
       POSTGRES_DB: backend_challenge_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-123456}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

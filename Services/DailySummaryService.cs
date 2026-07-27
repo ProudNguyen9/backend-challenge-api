@@ -3,7 +3,8 @@ using BackendChallenge.Api.Models.Dtos.Jobs;
 using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
-
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 namespace BackendChallenge.Api.Services;
 
 public class DailySummaryService : IDailySummaryService
@@ -91,6 +92,39 @@ public class DailySummaryService : IDailySummaryService
                 LowStockProducts = lowStockProducts,
                 ExecutedAt = executedAt,
                 Status = DailySummaryStatuses.Success
+            };
+        }
+        catch (DbUpdateException exception)
+    when (exception.InnerException is PostgresException postgresException &&
+          postgresException.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            var existingSummaryAfterConflict = await _dailySummaryRepository.GetBySummaryDateAsync(
+                summaryDate,
+                cancellationToken);
+
+            if (existingSummaryAfterConflict is not null)
+            {
+                return new DailySummaryJobResult
+                {
+                    SummaryDate = existingSummaryAfterConflict.SummaryDate,
+                    TotalOrders = existingSummaryAfterConflict.TotalOrders,
+                    TotalRevenue = existingSummaryAfterConflict.TotalRevenue,
+                    PaidOrders = existingSummaryAfterConflict.PaidOrders,
+                    UnpaidOrders = existingSummaryAfterConflict.UnpaidOrders,
+                    PartiallyPaidOrders = existingSummaryAfterConflict.PartiallyPaidOrders,
+                    LowStockProducts = existingSummaryAfterConflict.LowStockProducts,
+                    ExecutedAt = existingSummaryAfterConflict.ExecutedAt,
+                    Status = DailySummaryStatuses.Skipped,
+                    ErrorMessage = "Daily summary already exists due to concurrent execution."
+                };
+            }
+
+            return new DailySummaryJobResult
+            {
+                SummaryDate = summaryDate,
+                ExecutedAt = executedAt,
+                Status = DailySummaryStatuses.Skipped,
+                ErrorMessage = "Daily summary already exists due to concurrent execution."
             };
         }
         catch (Exception exception)

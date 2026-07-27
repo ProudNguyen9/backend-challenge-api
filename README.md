@@ -461,6 +461,14 @@ Low-stock report returns products where current inventory quantity is less than 
 
 Sales export generates an Excel report from `Template_Report/Sales_Report_Template.xlsx` and returns it as a downloadable file.
 
+The export is generated in memory for the challenge demo, so `fromDate` and `toDate` are required to prevent loading an unbounded number of sales orders and order items into memory. The maximum allowed export date range is 31 days. For production-scale datasets, the export should be moved to a streaming or background export flow.
+
+Example:
+
+```http
+GET /api/reports/sales/export?fromDate=2026-07-01T00:00:00Z&toDate=2026-07-31T23:59:59Z
+```
+
 ### Daily Summary Background Job
 
 The application includes a daily background job for generating summary data.

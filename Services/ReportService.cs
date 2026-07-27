@@ -5,12 +5,16 @@ using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Models.Responses;
 using BackendChallenge.Api.Repositories.Interfaces;
 using BackendChallenge.Api.Services.Interfaces;
-using ClosedXML.Excel;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
 
 namespace BackendChallenge.Api.Services;
 
 public class ReportService : IReportService
 {
+    private const int MaxSalesExportRangeInDays = 31;
+
     private readonly IReportRepository _reportRepository;
     private readonly IInventoryRepository _inventoryRepository;
     public ReportService(IReportRepository reportRepository, IInventoryRepository inventoryRepository)
@@ -115,10 +119,24 @@ public class ReportService : IReportService
     string exportedBy,
     CancellationToken cancellationToken = default)
     {
+        if (!fromDate.HasValue || !toDate.HasValue)
+        {
+            throw new AppException(
+                "fromDate and toDate are required for sales export.",
+                StatusCodes.Status400BadRequest);
+        }
+
         if (fromDate > toDate)
         {
             throw new AppException(
                 "fromDate or toDate invalid ",
+                StatusCodes.Status400BadRequest);
+        }
+
+        if ((toDate.Value - fromDate.Value).TotalDays > MaxSalesExportRangeInDays)
+        {
+            throw new AppException(
+                $"Sales export date range cannot exceed {MaxSalesExportRangeInDays} days.",
                 StatusCodes.Status400BadRequest);
         }
 
@@ -127,20 +145,21 @@ public class ReportService : IReportService
             toDate,
             cancellationToken);
 
-        var rows = MapSalesExportRows(orders);
-
-        return BuildSalesReportExcelFromTemplate(rows, fromDate, toDate, exportedBy);
+        return await BuildSalesReportExcelAsync(
+            MapSalesExportRows(orders),
+            fromDate.Value,
+            toDate.Value,
+            exportedBy,
+            cancellationToken);
 
     }
-    private static List<SalesExportReportRow> MapSalesExportRows(IEnumerable<SalesOrder> orders)
+    private static IEnumerable<SalesExportReportRow> MapSalesExportRows(IEnumerable<SalesOrder> orders)
     {
-        var rows = new List<SalesExportReportRow>();
-
         foreach (var order in orders)
         {
             foreach (var item in order.Items)
             {
-                rows.Add(new SalesExportReportRow
+                yield return new SalesExportReportRow
                 {
 
                     OrderNumber = order.OrderNumber,
@@ -159,18 +178,79 @@ public class ReportService : IReportService
                     UnitPrice = item.UnitPrice,
                     LineTotal = item.LineTotal,
                     CreatedByName = order.Creator?.FullName ?? string.Empty
-                });
+                };
             }
         }
-
-        return rows;
     }
-    private static byte[] BuildSalesReportExcelFromTemplate(
-        List<SalesExportReportRow> rows,
-        DateTimeOffset? fromDate,
-        DateTimeOffset? toDate,
-         string exportedBy
+    private static async Task<byte[]> BuildSalesReportExcelAsync(
+        IEnumerable<SalesExportReportRow> rows,
+        DateTimeOffset fromDate,
+        DateTimeOffset toDate,
+        string exportedBy,
+        CancellationToken cancellationToken
         )
+    {
+        var tempFilePath = Path.Combine(
+            Path.GetTempPath(),
+            $"sales-report-{Guid.NewGuid():N}.xlsx");
+
+        try
+        {
+            var templatePath = GetSalesReportTemplatePath();
+
+            File.Copy(templatePath, tempFilePath, overwrite: true);
+
+            using (var spreadsheet = SpreadsheetDocument.Open(tempFilePath, isEditable: true))
+            {
+                var worksheetPart = spreadsheet.WorkbookPart?.WorksheetParts.FirstOrDefault()
+                    ?? throw new AppException(
+                        "Sales report template worksheet not found.",
+                        StatusCodes.Status500InternalServerError);
+
+                var worksheet = worksheetPart.Worksheet;
+                var sheetData = worksheet.GetFirstChild<SheetData>()
+                    ?? worksheet.AppendChild(new SheetData());
+
+                SetCellText(worksheet, "B5", "Công ty ERP");
+                SetCellText(worksheet, "B6", fromDate.LocalDateTime.ToString("dd/MM/yyyy"));
+                SetCellText(worksheet, "B7", toDate.LocalDateTime.ToString("dd/MM/yyyy"));
+                SetCellText(worksheet, "B8", string.IsNullOrWhiteSpace(exportedBy) ? "System" : exportedBy);
+
+                const uint dataStartRow = 12;
+
+                var existingDataRows = sheetData
+                    .Elements<Row>()
+                    .Where(row => row.RowIndex?.Value >= dataStartRow)
+                    .ToList();
+
+                foreach (var row in existingDataRows)
+                {
+                    row.Remove();
+                }
+
+                var currentRowIndex = dataStartRow;
+
+                foreach (var row in rows)
+                {
+                    sheetData.Append(CreateDataRow(row, currentRowIndex));
+                    currentRowIndex++;
+                }
+
+                worksheet.Save();
+            }
+
+            return await File.ReadAllBytesAsync(tempFilePath, cancellationToken);
+        }
+        finally
+        {
+            if (File.Exists(tempFilePath))
+            {
+                File.Delete(tempFilePath);
+            }
+        }
+    }
+
+    private static string GetSalesReportTemplatePath()
     {
         var templatePath = Path.Combine(
             AppContext.BaseDirectory,
@@ -185,64 +265,75 @@ public class ReportService : IReportService
                 "Sales_Report_Template.xlsx");
         }
 
-        if (!File.Exists(templatePath))
+        if (File.Exists(templatePath))
+        {
+            return templatePath;
+        }
+
+        throw new AppException(
+            "Sales report template not found.",
+            StatusCodes.Status500InternalServerError);
+    }
+
+    private static Row CreateDataRow(SalesExportReportRow data, uint rowIndex)
+    {
+        var row = new Row { RowIndex = rowIndex };
+
+        row.Append(
+            CreateTextCell("A", rowIndex, data.OrderNumber),
+            CreateTextCell("B", rowIndex, data.OrderDate.LocalDateTime.ToString("dd/MM/yyyy HH:mm")),
+            CreateTextCell("C", rowIndex, data.OrderStatus),
+            CreateTextCell("D", rowIndex, data.PaymentStatus),
+            CreateTextCell("E", rowIndex, data.CustomerCode),
+            CreateTextCell("F", rowIndex, data.CustomerName),
+            CreateTextCell("G", rowIndex, data.CustomerPhone ?? string.Empty),
+            CreateTextCell("H", rowIndex, data.ProductSku),
+            CreateTextCell("I", rowIndex, data.ProductName),
+            CreateTextCell("J", rowIndex, data.CategoryName),
+            CreateTextCell("K", rowIndex, string.IsNullOrWhiteSpace(data.UnitSymbol) ? data.UnitName : data.UnitSymbol),
+            CreateNumberCell("L", rowIndex, data.Quantity),
+            CreateNumberCell("M", rowIndex, data.UnitPrice),
+            CreateNumberCell("N", rowIndex, data.LineTotal),
+            CreateTextCell("O", rowIndex, data.CreatedByName));
+
+        return row;
+    }
+
+    private static void SetCellText(Worksheet worksheet, string cellReference, string value)
+    {
+        var cell = worksheet.Descendants<Cell>()
+            .FirstOrDefault(cell => cell.CellReference?.Value == cellReference);
+
+        if (cell is null)
         {
             throw new AppException(
-                "Sales report template not found.",
+                $"Sales report template cell {cellReference} not found.",
                 StatusCodes.Status500InternalServerError);
         }
 
-        using var workbook = new XLWorkbook(templatePath);
-        var worksheet = workbook.Worksheet(1);
-        worksheet.Cell("B5").Value = "Công ty ERP";
-        worksheet.Cell("B6").Value = fromDate?.LocalDateTime.ToString("dd/MM/yyyy") ?? "All";
-        worksheet.Cell("B7").Value = toDate?.LocalDateTime.ToString("dd/MM/yyyy") ?? "All";
-        worksheet.Cell("B8").Value = string.IsNullOrWhiteSpace(exportedBy) ? "System" : exportedBy;
-        const int dataStartRow = 12;
+        cell.DataType = CellValues.InlineString;
+        cell.InlineString = new InlineString(new Text(value));
+        cell.CellValue = null;
+    }
 
-        var currentRow = dataStartRow;
-
-        foreach (var row in rows)
+    private static Cell CreateTextCell(string columnName, uint rowIndex, string value)
+    {
+        return new Cell
         {
-            worksheet.Cell(currentRow, 1).Value = row.OrderNumber;
-            worksheet.Cell(currentRow, 2).Value = row.OrderDate.LocalDateTime;
-            worksheet.Cell(currentRow, 3).Value = row.OrderStatus;
-            worksheet.Cell(currentRow, 4).Value = row.PaymentStatus;
-            worksheet.Cell(currentRow, 5).Value = row.CustomerCode;
-            worksheet.Cell(currentRow, 6).Value = row.CustomerName;
-            worksheet.Cell(currentRow, 7).Value = row.CustomerPhone ?? string.Empty;
-            worksheet.Cell(currentRow, 8).Value = row.ProductSku;
-            worksheet.Cell(currentRow, 9).Value = row.ProductName;
-            worksheet.Cell(currentRow, 10).Value = row.CategoryName;
-            worksheet.Cell(currentRow, 11).Value = string.IsNullOrWhiteSpace(row.UnitSymbol)
-                ? row.UnitName
-                : row.UnitSymbol;
-            worksheet.Cell(currentRow, 12).Value = row.Quantity;
-            worksheet.Cell(currentRow, 13).Value = row.UnitPrice;
-            worksheet.Cell(currentRow, 14).Value = row.LineTotal;
-            worksheet.Cell(currentRow, 15).Value = row.CreatedByName;
+            CellReference = $"{columnName}{rowIndex}",
+            DataType = CellValues.InlineString,
+            InlineString = new InlineString(new Text(value))
+        };
+    }
 
-            currentRow++;
-        }
-
-        if (rows.Count > 0)
+    private static Cell CreateNumberCell(string columnName, uint rowIndex, decimal value)
+    {
+        return new Cell
         {
-            var lastRow = currentRow - 1;
-
-            worksheet.Range(dataStartRow, 1, lastRow, 15).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
-            worksheet.Range(dataStartRow, 1, lastRow, 15).Style.Border.InsideBorder = XLBorderStyleValues.Thin;
-
-            worksheet.Range(dataStartRow, 2, lastRow, 2).Style.DateFormat.Format = "dd/MM/yyyy HH:mm";
-            worksheet.Range(dataStartRow, 12, lastRow, 12).Style.NumberFormat.Format = "#,##0.##";
-            worksheet.Range(dataStartRow, 13, lastRow, 14).Style.NumberFormat.Format = "#,##0";
-        }
-
-        worksheet.Columns().AdjustToContents();
-
-        using var stream = new MemoryStream();
-        workbook.SaveAs(stream);
-
-        return stream.ToArray();
+            CellReference = $"{columnName}{rowIndex}",
+            CellValue = new CellValue(value.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            DataType = CellValues.Number
+        };
 
     }
 

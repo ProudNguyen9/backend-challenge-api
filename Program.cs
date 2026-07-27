@@ -109,6 +109,9 @@ builder.Services.AddScoped<ISalesOrderService, SalesOrderService>();
 builder.Services.AddScoped<IRoleService, RoleService>();
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IDailySummaryService, DailySummaryService>();
+builder.Services.Configure<DailySummaryJobOptions>(
+     builder.Configuration.GetSection("DailySummaryJob"));
+
 builder.Services.AddHostedService<DailySummaryBackgroundJob>();
 
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));

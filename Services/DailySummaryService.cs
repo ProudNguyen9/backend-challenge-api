@@ -1,3 +1,4 @@
+using BackendChallenge.Api.Models.Constants;
 using BackendChallenge.Api.Models.Dtos.Jobs;
 using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Repositories.Interfaces;
@@ -40,7 +41,7 @@ public class DailySummaryService : IDailySummaryService
                 PartiallyPaidOrders = existingSummary.PartiallyPaidOrders,
                 LowStockProducts = existingSummary.LowStockProducts,
                 ExecutedAt = existingSummary.ExecutedAt,
-                Status = "SKIPPED",
+                Status = DailySummaryStatuses.Skipped,
                 ErrorMessage = "Daily summary already exists."
             };
         }
@@ -58,9 +59,9 @@ public class DailySummaryService : IDailySummaryService
 
             var totalOrders = salesOrders.Count;
             var totalRevenue = salesOrders.Sum(order => order.TotalAmount);
-            var paidOrders = salesOrders.Count(order => order.PaymentStatus == "PAID");
-            var unpaidOrders = salesOrders.Count(order => order.PaymentStatus == "UNPAID");
-            var partiallyPaidOrders = salesOrders.Count(order => order.PaymentStatus == "PARTIAL");
+            var paidOrders = salesOrders.Count(order => order.PaymentStatus == PaymentStatuses.Paid);
+            var unpaidOrders = salesOrders.Count(order => order.PaymentStatus == PaymentStatuses.Unpaid);
+            var partiallyPaidOrders = salesOrders.Count(order => order.PaymentStatus == PaymentStatuses.Partial);
 
 
             var dailySummary = new DailySummary
@@ -73,7 +74,7 @@ public class DailySummaryService : IDailySummaryService
                 PartiallyPaidOrders = partiallyPaidOrders,
                 LowStockProducts = lowStockProducts,
                 ExecutedAt = executedAt,
-                Status = "SUCCESS"
+                Status = DailySummaryStatuses.Success
             };
 
             _dailySummaryRepository.Add(dailySummary);
@@ -89,7 +90,7 @@ public class DailySummaryService : IDailySummaryService
                 PartiallyPaidOrders = partiallyPaidOrders,
                 LowStockProducts = lowStockProducts,
                 ExecutedAt = executedAt,
-                Status = "SUCCESS"
+                Status = DailySummaryStatuses.Success
             };
         }
         catch (Exception exception)
@@ -104,7 +105,7 @@ public class DailySummaryService : IDailySummaryService
                 PartiallyPaidOrders = 0,
                 LowStockProducts = 0,
                 ExecutedAt = executedAt,
-                Status = "FAILED",
+                Status = DailySummaryStatuses.Failed,
                 ErrorMessage = exception.Message
             };
 
@@ -121,7 +122,7 @@ public class DailySummaryService : IDailySummaryService
                 PartiallyPaidOrders = 0,
                 LowStockProducts = 0,
                 ExecutedAt = executedAt,
-                Status = "FAILED",
+                Status = DailySummaryStatuses.Failed,
                 ErrorMessage = exception.Message
             };
         }

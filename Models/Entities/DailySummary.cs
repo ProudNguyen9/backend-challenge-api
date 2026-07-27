@@ -1,3 +1,5 @@
+using BackendChallenge.Api.Models.Constants;
+
 namespace BackendChallenge.Api.Models.Entities;
 
 public class DailySummary
@@ -20,7 +22,7 @@ public class DailySummary
 
     public DateTimeOffset ExecutedAt { get; set; } = DateTimeOffset.UtcNow;
 
-    public string Status { get; set; } = "SUCCESS";
+    public string Status { get; set; } = DailySummaryStatuses.Success;
 
     public string? ErrorMessage { get; set; }
 

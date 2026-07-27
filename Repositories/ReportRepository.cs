@@ -1,4 +1,5 @@
 using BackendChallenge.Api.Data;
+using BackendChallenge.Api.Models.Constants;
 using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -20,8 +21,10 @@ public class ReportRepository : IReportRepository
         CancellationToken cancellationToken = default)
     {
         var query = _dbContext.SalesOrders
-            .AsNoTracking()
-            .Where(order => order.Status == "CONFIRMED");
+        .AsNoTracking()
+        .Include(order => order.Payments)
+        .Where(order => order.Status == OrderStatuses.Confirmed);
+
 
         if (fromDate.HasValue)
         {
@@ -52,7 +55,7 @@ public class ReportRepository : IReportRepository
             .Include(order => order.Items)
                 .ThenInclude(item => item.Product)
                     .ThenInclude(product => product.Unit)
-            .Where(order => order.Status == "CONFIRMED");
+            .Where(order => order.Status == OrderStatuses.Confirmed);
 
         if (fromDate.HasValue)
         {

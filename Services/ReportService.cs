@@ -1,4 +1,5 @@
 using BackendChallenge.Api.Exceptions;
+using BackendChallenge.Api.Models.Constants;
 using BackendChallenge.Api.Models.Dtos.Reports;
 using BackendChallenge.Api.Models.Entities;
 using BackendChallenge.Api.Models.Responses;
@@ -35,19 +36,36 @@ public class ReportService : IReportService
             toDate,
             cancellationToken);
 
-        var totalOrders = orders.Count;
-        var totalRevenue = orders.Sum(order => order.TotalAmount);
+        var confirmedOrders = orders.Count;
+        var paidOrders = orders.Count(order => order.PaymentStatus == PaymentStatuses.Paid);
+        var partiallyPaidOrders = orders.Count(order => order.PaymentStatus == PaymentStatuses.Partial);
+        var unpaidOrders = orders.Count(order => order.PaymentStatus == PaymentStatuses.Unpaid);
+
+        var confirmedOrderRevenue = orders.Sum(order => order.TotalAmount);
+        var collectedRevenue = orders.Sum(order => order.Payments.Sum(payment => payment.Amount));
+        var outstandingRevenue = confirmedOrderRevenue - collectedRevenue;
+
+
 
         return new RevenueReportResponse
         {
             FromDate = fromDate,
             ToDate = toDate,
-            TotalOrders = totalOrders,
-            TotalRevenue = totalRevenue,
-            AverageOrderValue = totalOrders == 0
-                ? 0
-                : totalRevenue / totalOrders
+            RevenueBasis = "CONFIRMED_SALES_ORDERS",
+            Description = "Revenue is calculated from confirmed sales orders and their collected payments.",
+            ConfirmedOrders = confirmedOrders,
+            PaidOrders = paidOrders,
+            PartiallyPaidOrders = partiallyPaidOrders,
+            UnpaidOrders = unpaidOrders,
+            ConfirmedOrderRevenue = confirmedOrderRevenue,
+            CollectedRevenue = collectedRevenue,
+            OutstandingRevenue = outstandingRevenue,
+            AverageConfirmedOrderValue = confirmedOrders == 0
+        ? 0
+        : confirmedOrderRevenue / confirmedOrders
         };
+
+
     }
     public async Task<PagedResponse<LowStockProductResponse>> GetLowStockReportAsync(
         LowStockReportQueryRequest request,

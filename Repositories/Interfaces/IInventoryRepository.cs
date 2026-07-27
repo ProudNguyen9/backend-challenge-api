@@ -24,6 +24,7 @@ public interface IInventoryRepository
     Task<(List<Inventory> Items, int TotalItems)> GetLowStockInventoriesAsync(
         int page,
         int limit,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        decimal? threshold = null);
     void ClearTrackedChanges();
 }

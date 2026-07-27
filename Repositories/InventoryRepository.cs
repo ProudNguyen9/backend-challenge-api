@@ -112,12 +112,13 @@ public class InventoryRepository : IInventoryRepository
     public async Task<(List<Inventory> Items, int TotalItems)> GetLowStockInventoriesAsync(
         int page,
         int limit,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        decimal? threshold)
     {
         var query = _dbContext.Inventory
             .Include(i => i.Product)
             .AsNoTracking()
-            .Where(i => i.Quantity <= i.Product.MinimumStock);
+            .Where(x => x.Quantity <= (threshold ?? x.Product.MinimumStock));
 
         var totalItems = await query.CountAsync(cancellationToken);
 
@@ -140,5 +141,6 @@ public class InventoryRepository : IInventoryRepository
 
         return Task.CompletedTask;
     }
+
 
 }

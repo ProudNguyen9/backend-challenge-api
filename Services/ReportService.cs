@@ -77,7 +77,9 @@ public class ReportService : IReportService
         var (lowStockInventories, totalItems) = await _inventoryRepository.GetLowStockInventoriesAsync(
             page,
             limit,
-            cancellationToken);
+            cancellationToken,
+            request.Threshold
+            );
 
         var items = lowStockInventories
             .OrderBy(i => i.Quantity)
@@ -89,7 +91,8 @@ public class ReportService : IReportService
                 CurrentStock = i.Quantity,
                 MinimumStock = i.Product?.MinimumStock ?? 0,
                 UpdatedAt = i.UpdatedAt,
-                Threshold = i.Product?.MinimumStock ?? 0
+                Threshold = request.Threshold ?? i.Product?.MinimumStock ?? 0
+
             })
             .ToList();
 

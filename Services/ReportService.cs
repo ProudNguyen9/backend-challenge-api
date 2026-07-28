@@ -31,7 +31,7 @@ public class ReportService : IReportService
         if (fromDate > toDate)
         {
             throw new AppException(
-             "fromDate or toDate invalid ", StatusCodes.Status400BadRequest
+             "fromDate must be less than or equal to toDate.", StatusCodes.Status400BadRequest
             );
         }
 
@@ -129,7 +129,7 @@ public class ReportService : IReportService
         if (fromDate > toDate)
         {
             throw new AppException(
-                "fromDate or toDate invalid ",
+                "fromDate must be less than or equal to toDate.",
                 StatusCodes.Status400BadRequest);
         }
 

@@ -562,7 +562,7 @@ Evidence:
 ```json
 {
   "Success": false,
-  "Message": "fromDate or toDate invalid ",
+  "Message": "fromDate must be less than or equal to toDate.",
   "Data": null,
   "Errors": null
 }
@@ -820,7 +820,13 @@ Jwt__Key=your-super-secret-key-at-least-32-characters
 Jwt__Issuer=BackendChallenge.Api
 Jwt__Audience=BackendChallenge.Client
 Jwt__ExpireMinutes=60
+DatabaseInitialization__Enabled=true
+DatabaseInitialization__ApplyMigrations=true
+DatabaseInitialization__SeedSampleData=true
+HttpsRedirection__Enabled=false
 ```
+
+`POSTGRES_PASSWORD` must be configured in `.env`; `docker-compose.yml` intentionally does not provide a weak fallback password.
 
 ### Run with Docker Compose
 
@@ -946,7 +952,13 @@ Evidence:
 
 ### Database Initialization
 
-For the Docker demo and local development flow, the API may apply EF Core migrations on startup by calling `dbContext.Database.MigrateAsync()` in `Program.cs` when this initialization block is enabled.
+For the Docker demo and local development flow, the API applies EF Core migrations on startup by calling `dbContext.Database.MigrateAsync()` in `Program.cs` when the following configuration is enabled:
+
+```text
+DatabaseInitialization__Enabled=true
+DatabaseInitialization__ApplyMigrations=true
+DatabaseInitialization__SeedSampleData=true
+```
 
 After migrations are applied, the API can check whether sample data already exists. If sample data has not been inserted yet, the application can run `database/sample_data.sql` automatically.
 

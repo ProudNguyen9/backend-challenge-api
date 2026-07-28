@@ -11,6 +11,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       HttpsRedirection__Enabled: false
+      DatabaseInitialization__Enabled: true
+      DatabaseInitialization__ApplyMigrations: true
+      DatabaseInitialization__SeedSampleData: true
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=backend_challenge_db;Username=postgres;Password=${POSTGRES_PASSWORD}
     depends_on:
       postgres:
